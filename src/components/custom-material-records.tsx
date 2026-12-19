@@ -16,6 +16,7 @@ import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
 import { MaterialEntrySections } from "./material-entry-sections";
 import { MaterialRecordDetails } from "./material-record-details";
 import { MaterialStockPreview } from "./material-stock-preview";
+import { MaterialStockSummary } from "./material-stock-summary";
 import { recordedFieldLabel } from "@/lib/custom-record-presentation";
 import { inlineDropdownValue, parseDropdownValue } from "@/lib/linked-metric";
 import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
@@ -57,10 +58,7 @@ export function CustomMaterialRecordsPage({ definition }: { definition: CustomTr
         { title: "Unit", className: "work-unit", render: (row) => materialEntryUnit(row, definition) },
       ]}
     />
-    {stock.length > 0 && <div className="panel compact-versioned-stock register-stock-summary"><h2>Stock by recorded unit</h2>
-      <p className="hint">All dates. Units remain separate; no conversion is applied.</p>
-      {stock.map(row => <p key={row.unit}><strong>{number(row.available, 6)} {row.unit}</strong> available · {number(row.received, 6)} received · {number(row.consumed, 6)} consumed</p>)}
-    </div>}
+    <MaterialStockSummary rows={stock} />
     {editing && <CustomMaterialEntryForm key={editing === "new" ? "new" : editing.id} definition={definition}
       entry={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
     {view && <Modal open title={`${view.definition?.name ?? definition.name} entry`} description="Saved material details."

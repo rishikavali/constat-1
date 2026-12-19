@@ -51,6 +51,8 @@ import { reportLinkedDate } from "@/lib/daily-report-navigation";
 import { RecordAttachment } from "./record-attachment";
 import { DefaultTrackingFields } from "./default-tracking-fields";
 import { MaterialStockPreview } from "./material-stock-preview";
+import { BuiltInMaterialStock } from "./material-stock-summary";
+import { CloudDomainGate } from "./cloud-domain";
 import { MaterialRecordDetails } from "./material-record-details";
 import { dieselMeterHistory, dieselMeterReadingLabel, explicitDieselMeterUnit, lowerMeterReadingWarning, meterUnitPhrase, previousDieselMeterReading } from "@/lib/diesel-meter";
 import { calculatedDieselAmount, recordedDieselAmounts } from "@/lib/diesel-amount";
@@ -132,7 +134,6 @@ export function VersionedTrackingPage({
   const linkedDate = id === "attendance" || (id === "labour" && !linkedWindow.isDateLocked(request.date ?? undefined)) ? request.date : null;
   const reportDay = id === "labour" && !request.date ? reportLinkedDate(searchParams, projectId) : null;
   const consequences = trackingConsequences(config);
-  const stock = isMaterialMetric(id) ? recordedMaterialStock(db, projectId, id) : [];
   const addLabel = id === "labour" ? "Record labour count" : "Add entry";
   const addAction = writable && <Button onClick={() => setEditing("new")}>{addLabel}</Button>;
   const detailDb = view ? projectVersionedEntries(db) : db;
@@ -216,30 +217,9 @@ export function VersionedTrackingPage({
           </ul>
         </details>
       )}
-      {stock.length > 0 &&
-        config.parameters.some(
-          (p) => p.id === "quantity" && p.dataType === "number",
-        ) &&
-        config.parameters.some(
-          (p) => p.id === "type" && p.dataType === "text",
-        ) && (
-          <div className={compactTarget ? "panel compact-versioned-stock register-stock-summary" : "panel"}>
-            <h2>Stock by recorded unit</h2>
-            <p className="hint">
-              All dates. Units remain separate; no conversion is applied.
-            </p>
-            {stock.map((row) => (
-              <p key={row.unit}>
-                <strong>
-                  {row.available.toLocaleString("en-IN")}{" "}
-                  {row.unit || "(no unit)"}
-                </strong>{" "}
-                available · {row.received.toLocaleString("en-IN")} received ·{" "}
-                {row.consumed.toLocaleString("en-IN")} consumed
-              </p>
-            ))}
-          </div>
-        )}
+      {isMaterialMetric(id) && <CloudDomainGate domains={["materials"]}>
+        <BuiltInMaterialStock projectId={projectId} metricId={id} />
+      </CloudDomainGate>}
       <details className="tracking-removed" open={reportDay && old.some(row => "date" in row && row.date === reportDay) ? true : undefined}>
         <summary>
           Original workflow and historical records ({old.length})

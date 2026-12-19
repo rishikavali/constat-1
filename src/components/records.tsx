@@ -38,7 +38,8 @@ import { RecordAttachment } from "./record-attachment";
 import { RecordViewActions } from "./record-view-actions";
 import { RegisterHeader, RegisterToolbar } from "./overview-header";
 import { MaterialRecordDetails } from "./material-record-details";
-import { defaultExtraParameters } from "@/lib/default-tracking";
+import { BuiltInMaterialStock } from "./material-stock-summary";
+import { defaultExtraParameters, materialMetricIds } from "@/lib/default-tracking";
 import { recordDefinition } from "@/lib/versioned-tracking";
 import { defaultTrackingValue } from "./tracking-display";
 import { dieselAmount } from "@/lib/diesel-amount";
@@ -402,6 +403,7 @@ export function RecordsPage({
           </Button> : undefined
         }
       />
+      {materialType && !legacyOnly && <BuiltInMaterialStock projectId={projectId} metricId={materialMetricIds[materialType]} />}
       {(editing || linkedLabourDate) && (
         <RecordForm
           defaults={

@@ -1,6 +1,7 @@
-import { setReportingPreset } from "./helpers";
+import { login, setReportingPreset } from "./helpers";
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import type { AuthDatabase } from "../../src/lib/auth-models";
 import type { Database } from "../../src/lib/models";
 import { displayDate, shiftDay, today } from "../../src/lib/format";
 
@@ -11,6 +12,55 @@ async function demo(page: import("@playwright/test").Page) {
   await page.getByRole("button", { name: "Explore as Super Admin" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
 }
+
+test("built-in material stock matches Inventory while the date filter changes only transactions", async ({ page }, info) => {
+  await demo(page);
+  await page.goto("/inventory");
+  const inventory = page.locator("main tbody tr");
+  await expect(inventory).toHaveCount(4);
+  const balances = await inventory.evaluateAll(rows => rows.map(row =>
+    Array.from(row.querySelectorAll("td"), cell => cell.innerText.trim())));
+  const stock = page.getByRole("region", { name: "Available stock", exact: true });
+  const transactions = page.locator(".material-record-table tbody tr");
+  for (const [material, received, consumed, available, unit] of balances) {
+    await page.goto(`/${material.toLowerCase().replaceAll(" ", "-")}?period=All+time`);
+    await expect(page.getByRole("heading", { level: 1, name: material, exact: true })).toBeVisible();
+    await expect(transactions).toHaveCount(2);
+    const summary = `${available} ${unit} available · ${received} received · ${consumed} consumed`;
+    await expect(stock).toContainText("All recorded dates");
+    await expect(stock).toContainText(summary);
+    await setReportingPreset(page, "Today");
+    await expect(transactions).toHaveCount(1);
+    await expect(transactions).toContainText("Consumed");
+    await expect(stock).toContainText(summary);
+    if (material === "Steel") {
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        expect(await stock.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+        await stock.screenshot({ path: info.outputPath(`available-stock-${width}.png`) });
+      }
+    }
+  }
+});
+
+test("built-in material stock follows the register view grant", async ({ page }) => {
+  await login(page, "siteemployee");
+  await page.evaluate(() => {
+    const key = "constat.accounts.v1";
+    const accounts: AuthDatabase = JSON.parse(localStorage.getItem(key)!);
+    const member = accounts.memberships.find(row => row.userId === "user-demo-employee")!;
+    member.trackingViewMetricIds = ["steel"];
+    member.trackingMetricIds = [];
+    localStorage.setItem(key, JSON.stringify(accounts));
+  });
+  const stock = page.getByRole("region", { name: "Available stock" });
+  await page.goto("/steel");
+  await expect(stock).toContainText("25 tonnes available");
+  await expect(page.getByRole("button", { name: "Add Steel Entry" })).toHaveCount(0);
+  await page.goto("/cement");
+  await expect(page.getByText("Tracking metric unavailable")).toBeVisible();
+  await expect(stock).toHaveCount(0);
+});
 
 test("material registers show both transaction types and number paginated results", async ({ page }) => {
   await demo(page);
@@ -169,6 +219,7 @@ test("configured material history keeps units separate and hides receipt fields 
   }, cementCatalog);
   await page.reload();
   await page.goto("/cement");
+  await expect(page.locator(".register-stock-summary")).toHaveCount(1);
   await expect(page.getByRole("heading", { name: "Stock by recorded unit" })).toBeVisible();
   await expect(page.getByText(/bags available/)).toBeVisible();
   await expect(page.getByText("10 kg available", { exact: false })).toBeVisible();
