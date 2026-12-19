@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
+import { displayDate } from "../../src/lib/format";
 import type { Database } from "../../src/lib/supabase/database.types";
 import { PRIVATE_MEDIA_BUCKET } from "../../src/lib/supabase/media";
 import { createLocalOwnerFixture } from "./local-owner-fixture";
@@ -27,7 +28,7 @@ function testBill() {
   return Buffer.from(document, "ascii");
 }
 
-test("registered PDF bills persist, retry and require the site's expense view grant", async ({ page, browser }) => {
+test("registered PDF bills persist, preview inline, retry and require the site's expense view grant", async ({ page, browser }, info) => {
   const owner = await createLocalOwnerFixture(page, "Expense PDF QA");
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
@@ -51,7 +52,7 @@ test("registered PDF bills persist, retry and require the site's expense view gr
   await save.click();
   await expect(form).toBeHidden();
 
-  const saved = await client.from("account_entries").select("id,photo").eq("project_id", owner.siteId).single();
+  const saved = await client.from("account_entries").select("id,photo,record_date").eq("project_id", owner.siteId).single();
   expect(saved.error).toBeNull();
   const { id, photo: path } = saved.data!;
   expect(path).toContain(`${owner.siteId}/accounts/${id}/`);
@@ -66,24 +67,77 @@ test("registered PDF bills persist, retry and require the site's expense view gr
     if (failRead) await route.fulfill({ status: 401, json: { statusCode: "401", message: "JWT expired" } });
     else await route.continue();
   });
-  await page.getByRole("button", { name: "View expense SITE-0001" }).click();
+  const view = page.getByRole("button", { name: "View expense SITE-0001" });
+  await view.click();
   const details = page.getByRole("dialog", { name: /^Expense ·/ });
   await expect(details.getByText("Loading attachment…")).toBeVisible();
   releaseRead();
   await expect(details.getByRole("alert")).toContainText("This private attachment could not be loaded.");
+  const openPdf = details.getByRole("link", { name: "Open PDF" });
+  await expect(openPdf).toHaveCount(0);
   failRead = false;
   await details.getByRole("button", { name: "Retry attachment" }).click();
-  const thumbnail = details.getByRole("button", { name: "Open expense bill" });
-  await thumbnail.click();
-  const viewer = page.getByRole("dialog", { name: "Expense bill" });
-  await expect(viewer.getByRole("link", { name: "Open PDF" })).toHaveAttribute("href", /^blob:/);
+  const canvas = details.getByRole("img", { name: "Expense bill page 1 of 1" });
+  await expect(canvas).toBeVisible({ timeout: 15000 });
+  // The fixture has one line of black text in the top third of a white page.
+  expect(await canvas.evaluate((element: HTMLCanvasElement) => {
+    const { width, height } = element;
+    const data = element.getContext("2d")!.getImageData(0, 0, width, Math.floor(height / 3)).data;
+    let ink = 0;
+    for (let i = 0; i < data.length; i += 4) if (data[i] < 80 && data[i + 3] > 0) ink++;
+    return ink > 100 && ink < data.length / 8;
+  })).toBe(true);
+  await expect(openPdf).toHaveAttribute("href", /^blob:/);
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
+    for (const text of ["₹1,200", displayDate(saved.data!.record_date), "SITE-0001"])
+      await expect(details.getByText(text, { exact: true })).toBeInViewport();
+    await expect(canvas).toBeInViewport();
+    await expect(openPdf).toBeInViewport();
+    expect(await details.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+    await details.screenshot({ path: info.outputPath(`expense-bill-${width}.png`) });
+  }
+  await details.getByRole("button", { name: "Zoom in on bill" }).click();
+  const preview = details.getByRole("region", { name: "Bill preview" });
+  expect(await preview.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
+  await details.getByRole("button", { name: "Fit bill to width" }).click();
   const download = page.waitForEvent("download");
-  await viewer.getByRole("button", { name: "Download" }).click();
+  await details.getByRole("link", { name: "Download" }).click();
   const downloaded = await download;
   expect(downloaded.suggestedFilename()).toBe("Expense bill.pdf");
   expect(await readFile((await downloaded.path())!)).toEqual(pdf);
   await page.keyboard.press("Escape");
-  await expect(thumbnail).toBeFocused();
+  await expect(details).toBeHidden();
+  await expect(view).toBeFocused();
+
+  // Simulate an unavailable renderer while keeping the authorized PDF intact.
+  await page.evaluate(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...args: Parameters<typeof getContext>) {
+      return this.closest(".expense-pdf") ? null : getContext.apply(this, args);
+    } as typeof getContext;
+  });
+  await page.getByRole("button", { name: "Open bill" }).click();
+  await expect(details.getByRole("status")).toContainText(/preview unavailable/i);
+  const fileUrl = await openPdf.getAttribute("href");
+  expect(fileUrl).toMatch(/^blob:/);
+  // Chromium's headless shell downloads PDF navigations. Full browsers open a PDF tab.
+  const opensInTab = await page.evaluate(() => navigator.pdfViewerEnabled);
+  if (opensInTab) {
+    const opened = page.waitForEvent("popup", { timeout: 6000 });
+    await openPdf.click();
+    const fallback = await opened;
+    await expect(fallback).toHaveURL(fileUrl!);
+    await fallback.close();
+  } else {
+    const fallback = page.waitForEvent("download", { timeout: 6000 });
+    await openPdf.click();
+    const file = await fallback;
+    expect(file.url()).toBe(fileUrl);
+    expect(await readFile((await file.path())!)).toEqual(pdf);
+  }
+  await expect(details.getByText("SITE-0001")).toBeVisible();
+  await page.keyboard.press("Escape");
 
   const storage = client.storage.from(PRIVATE_MEDIA_BUCKET);
   const downloadedFromStorage = await storage.download(path!);

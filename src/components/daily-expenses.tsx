@@ -6,7 +6,7 @@ import { useRegisterNavigation } from "./register-navigation";
 import { Camera, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { businessDay } from "@/lib/entry-edit-window";
-import { prepareExpenseBill } from "@/lib/expense-bill";
+import { isEmbeddedBillPdf, isPrivateBillPdf, prepareExpenseBill } from "@/lib/expense-bill";
 import { displayDate, money } from "@/lib/format";
 import { dailyExpensesScope, expensesInPeriod } from "@/lib/expense-register";
 import { newId } from "@/lib/id";
@@ -17,6 +17,7 @@ import { daySchema } from "@/lib/schema-fields";
 import { removePrivateMedia, uploadRecordMedia } from "@/lib/supabase/media";
 import { UnconfirmedExpenseSave } from "@/lib/supabase/operations";
 import { AttachmentViewer, RecordAttachment } from "./record-attachment";
+import { ExpensePdfBill } from "./expense-pdf-bill";
 import { RecordViewActions } from "./record-view-actions";
 import { useEntryWindow } from "./entry-edit-window";
 import { relationName } from "./operation-config";
@@ -25,6 +26,8 @@ import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-per
 import { useStore } from "./store";
 import { RecordDefinitionBoundary, TrackingRecordValues, useLegacyHistory } from "./tracking-display";
 import { Button, Field, Modal, ModalDismiss, SearchInput, Table } from "./ui";
+
+const pdfBill = (path: string) => isPrivateBillPdf(path) || isEmbeddedBillPdf(path);
 
 export function DailyExpensesPage({ projectId, companyId }: { projectId: string; companyId: string }) {
   const { db, role, readOnly, deleteOperationalRecord } = useStore();
@@ -37,6 +40,7 @@ export function DailyExpensesPage({ projectId, companyId }: { projectId: string;
   const canAdd = writable && !legacyOnly;
   const allExpenses = expensesInPeriod(db.accounts, projectId);
   const view = allExpenses.find(entry => entry.id === detailId && (!minimumDate || entry.date >= minimumDate));
+  const showPdf = view && pdfBill(view.photo);
   const filters = `${from}:${to}:${search}`;
   const periodExpenses = outsideBoundary ? [] : expensesInPeriod(allExpenses, projectId, from, to);
   const term = search.trim().toLowerCase();
@@ -70,7 +74,7 @@ export function DailyExpensesPage({ projectId, companyId }: { projectId: string;
         { title: "Description", render: entry => entry.description },
         { title: "Amount (₹)", className: "work-numeric", render: entry => <strong>{money(entry.amount)}</strong> },
         { title: "Bill", render: entry => entry.photo ?
-          <button type="button" className="work-item-open" onClick={() => setBill(entry.photo)}>Open bill</button> : "—" },
+          <button type="button" className="work-item-open" onClick={() => pdfBill(entry.photo) ? openDetail(entry.id) : setBill(entry.photo)}>Open bill</button> : "—" },
       ]}
       tableFooter={<tfoot><tr>
         <th scope="row" colSpan={3}>Total expenses</th>
@@ -81,9 +85,11 @@ export function DailyExpensesPage({ projectId, companyId }: { projectId: string;
     {editing && <ExpenseEntryForm
       key={editing === "new" ? "new" : editing.id} companyId={companyId} projectId={projectId}
       record={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
-    {view && <RecordDefinitionBoundary record={view}><Modal open title={`Expense · ${displayDate(view.date)}`} description={null} onClose={closeDetail}>
+    {view && <RecordDefinitionBoundary record={view}><Modal open title={`Expense · ${displayDate(view.date)}`} description={null}
+      className={showPdf ? "expense-pdf-dialog" : undefined} onClose={closeDetail}>
+      <div className={showPdf ? "expense-pdf-layout" : undefined}>
       <dl className="details">
-        <div><dt>Description</dt><dd>{view.description}</dd></div>
+        <div className="expense-description"><dt>Description</dt><dd>{view.description}</dd></div>
         <div><dt>Date</dt><dd>{displayDate(view.date)}</dd></div>
         <div><dt>Amount</dt><dd>{money(view.amount)}</dd></div>
         <div><dt>Entry number</dt><dd>{view.entryNumber}</dd></div>
@@ -94,7 +100,8 @@ export function DailyExpensesPage({ projectId, companyId }: { projectId: string;
         {view.notes && <div><dt>Notes</dt><dd>{view.notes}</dd></div>}
         <TrackingRecordValues record={view} details />
       </dl>
-      {view.photo && <RecordAttachment path={view.photo} title="Expense bill" />}
+      {showPdf ? <ExpensePdfBill path={view.photo} /> : view.photo && <RecordAttachment path={view.photo} title="Expense bill" />}
+      </div>
       <RecordViewActions record={view} onClose={closeDetail} deleteTitle={`Delete expense ${view.entryNumber}?`}
         onEdit={writable ? () => { setEditing(view); closeDetail(); } : undefined}
         onDelete={writable ? () => deleteOperationalRecord("accounts", view.id) : undefined} />

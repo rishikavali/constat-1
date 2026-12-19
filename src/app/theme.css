@@ -872,6 +872,27 @@ tbody tr:hover { background: var(--surface-hover); }
 .daily-expenses-table tfoot th { text-align: left; font-weight: 400; color: var(--foreground); }
 .daily-expenses-table tfoot td { font-weight: 600; }
 .modal.daily-expense-modal { max-width: 600px; }
+.modal.expense-pdf-dialog { max-width: 1040px; }
+.expense-pdf-dialog .modal-heading { margin-bottom: 14px; }
+.expense-pdf-dialog .record-view-actions { margin-top: 14px; padding-top: 14px; }
+.expense-pdf-layout { display: grid; grid-template-columns: minmax(230px, 1fr) minmax(0, 2.3fr); gap: 24px; align-items: start; }
+.expense-pdf-layout .details { display: flex; flex-direction: column; margin: 0; min-width: 0; max-height: 59dvh; overflow: auto; }
+.expense-pdf-layout .details > div { grid-template-columns: minmax(78px, 1fr) minmax(0, 1.5fr); border-color: var(--border); }
+.expense-pdf-layout .expense-description { order: 1; }
+.expense-pdf { min-width: 0; }
+.expense-pdf-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; font-size: 12px; }
+.expense-pdf-tools .btn { min-height: 34px; padding: 6px 9px; }
+.expense-pdf-tools a:first-of-type { margin-inline-start: auto; }
+.expense-pdf-page { max-height: clamp(200px, 90dvh - 240px, 680px); overflow: auto; overscroll-behavior: contain; border: 1px solid var(--border-strong); border-radius: 6px; }
+.expense-pdf-page canvas:not([hidden]) { display: block; max-width: none; }
+.expense-pdf-page .hint { padding: 16px; }
+@media (max-width: 760px) {
+  .expense-pdf-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .expense-pdf-layout .details { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); max-height: 24dvh; }
+  .expense-pdf-layout .details > div { display: flex; flex-direction: column; gap: 4px; padding: 6px 4px; }
+  .expense-pdf-layout .details > :is(.expense-description, :nth-child(n+5)) { grid-column: 1 / -1; }
+  .expense-pdf-page { max-height: clamp(180px, 90dvh - 350px, 510px); }
+}
 .daily-expense-form .form-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .daily-expense-wide { grid-column: 1 / -1; }
 .daily-expense-upload { position: relative; display: flex; align-items: center; gap: 9px; min-height: 40px; padding: 8px 12px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--surface); color: var(--foreground); }
