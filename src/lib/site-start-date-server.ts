@@ -36,7 +36,9 @@ export async function siteStartDates(organizationId: string): Promise<Record<str
   const db = backendClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false, autoRefreshToken: false } });
   const sites = await db.from(`razorpay_${mode}_subscription_sites`).select("project_id, link_id").eq("organization_id", organizationId).in("project_id", projects.data.map(p => p.id));
   if (sites.error) throw new Error("Site dates could not be checked.");
-  const result: Record<string, SiteStartDate> = Object.fromEntries(projects.data.map(p => [p.id, { status: p.requires_payment ? "awaiting" : "missing" }]));
+  // Only sites without a paid period keep this default. Historical payments
+  // still need verification even if the site now has free access.
+  const result: Record<string, SiteStartDate> = Object.fromEntries(projects.data.map(p => [p.id, { status: p.requires_payment ? "awaiting" : "free" }]));
   if (!sites.data.length) return result;
   const linkIds = [...new Set(sites.data.map(s => s.link_id))];
   const links = await db.from(`razorpay_${mode}_subscriptions`).select("id, subscription_id").in("id", linkIds).eq("organization_id", organizationId);

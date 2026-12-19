@@ -14,14 +14,17 @@ import { SITE_MONTHLY_PRICE_LABEL } from "@/lib/company-billing";
 import { billingDate, siteBillingDisplay, type SubscriptionDetails } from "@/lib/site-billing-display";
 import { PaymentMethod, usePaymentMethod } from "./payment-method";
 import { SiteBillingSummary, SiteStatusBadge } from "./site-billing-summary";
+import { SiteSubscriptionDates } from "./site-start-date";
+import type { SiteStartDate } from "@/lib/site-start-date";
 import { useSubscriptionDetails } from "./use-subscription-details";
 import { renewalState, replacementRestriction, prepaidCoverageMessage, stalledRenewalEligible, type SiteRenewalState } from "@/lib/site-renewal";
 
 type State = { status: string; effective_slots: number; period_end: string | null; subscription_status: string | null; requires_payment: boolean };
 type Management = SubscriptionDetails;
 
-export function SiteSubscription({ organizationId, project, actions, setupAction, onPaid, tableCells = false, statusNote }: {
+export function SiteSubscription({ organizationId, project, firstPayment, retryDates, actions, setupAction, onPaid, tableCells = false, statusNote }: {
   organizationId: string; project: { id: string; name: string }; actions?: ReactNode; setupAction?: ReactNode;
+  firstPayment?: SiteStartDate; retryDates: () => void;
   onPaid?: (projectId: string) => void; tableCells?: boolean; statusNote?: ReactNode;
 }) {
   const { supabase } = useStore();
@@ -164,7 +167,8 @@ export function SiteSubscription({ organizationId, project, actions, setupAction
   const managementDialog = <Modal open={open} onClose={() => { if (!busy) setOpen(false); }} title={`Subscription — ${project.name}`} description="Manage this site's subscription. Other sites are unaffected.">
       <div className="site-subscription-options">
         {summary}
-        {access && <p><strong>{access.requiresPayment ? SITE_MONTHLY_PRICE_LABEL : "Free site"}</strong></p>}
+        {access?.requiresPayment && <p><strong>{SITE_MONTHLY_PRICE_LABEL}</strong></p>}
+        {access && !error && !accessError && <SiteSubscriptionDates reportingStart={access.reportingStart} firstPayment={firstPayment} retry={retryDates} />}
         {display?.nextPayment && display.accessEnd && <p>Paid access until {billingDate(display.accessEnd)}.</p>}
         {access && prepaidCoverageMessage(access) && <p>{prepaidCoverageMessage(access)}</p>}
         {provider.error && <p role="alert">Renewal details could not be loaded. Your access status is shown above.</p>}

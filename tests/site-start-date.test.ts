@@ -45,10 +45,18 @@ beforeEach(() => {
 
 describe("verified site start date", () => {
   it("uses the invoice payment timestamp in Kolkata, not period start or webhook arrival", async () => {
-    expect(await siteStartDates("org")).toEqual({ "site-a": { status: "verified", date: "2026-01-03" }, "site-b": { status: "awaiting" }, legacy: { status: "missing" } });
+    expect(await siteStartDates("org")).toEqual({ "site-a": { status: "verified", date: "2026-01-03" }, "site-b": { status: "awaiting" }, legacy: { status: "free" } });
     expect(siteStartLabel({ status: "verified", date: "2026-01-03" })).toBe("3 Jan 2026");
     expect(siteStartLabel({ status: "awaiting" })).toBe("Awaiting first payment");
     expect(m.liveInvoice).not.toHaveBeenCalled();
+  });
+  it("distinguishes free access without payments from an unverifiable historical payment", async () => {
+    projects[0].requires_payment = false;
+    m.invoice.mockRejectedValue(new Error("Provider unavailable"));
+    const dates = await siteStartDates("org");
+    expect(siteStartLabel(dates.legacy)).toBe("No paid subscription");
+    expect(dates["site-a"]).toEqual({ status: "missing" });
+    expect(siteStartLabel(dates["site-a"])).toBe("First-payment evidence unavailable");
   });
   it("keeps the earliest payment across renewals/replacements, completion, reopening and refunds", async () => {
     tables.razorpay_test_entitlement_periods.push({ ...period, payment_id: "pay_Later", link_id: "replacement", organization_id: "org" });

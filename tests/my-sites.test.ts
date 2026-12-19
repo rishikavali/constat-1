@@ -127,6 +127,7 @@ describe("consolidated My Sites", () => {
   it("uses site name and location without showing the legacy site label", () => {
     const html = render();
     expect(html).toContain("<th>Site</th>");
+    expect(html).toContain("<th>First payment date</th>");
     expect(html).toContain("Test location");
     expect(html).not.toMatch(/Location selected|Location other|Location finished/);
     for (const role of ["Super Admin", "Employee"]) {
@@ -134,6 +135,7 @@ describe("consolidated My Sites", () => {
       store.role = role;
       const demo = render();
       expect(demo).toContain("<th>Site</th>");
+      expect(demo).toContain("<th>Reporting start date</th>");
       expect(demo).toContain("<th>Location</th>");
       expect(demo).not.toContain("Block A · Hyderabad");
       expect(demo).not.toContain("Another site");

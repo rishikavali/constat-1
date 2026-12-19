@@ -51,6 +51,7 @@ function LocalMySites({ companyId }: { companyId: string }) {
   return (
     <>
       <MySitesDirectory
+        dateLabel="Reporting start date"
         sites={visibleSites.map(p => ({id:p.id, companyId:p.companyId, name:p.name, location:p.location, status:p.status, startDate:p.startDate ? `Sample · ${displayDate(p.startDate)}` : "Sample date not set"}))}
         currentSiteId={currentSiteId}
         isAdmin={isAdmin}

@@ -1,7 +1,7 @@
 import type { RazorpayInvoice } from "./razorpay/client";
 import { kolkataDay } from "./dashboard-date-range";
 
-export type SiteStartDate = { status: "verified"; date: string } | { status: "awaiting" } | { status: "missing" };
+export type SiteStartDate = { status: "verified"; date: string } | { status: "awaiting" } | { status: "missing" } | { status: "free" };
 export function verifiedSitePaymentDate(
   period: { payment_id: string; link_id: string; period_start: string; period_end: string },
   charge: { payment_id: string; link_id: string; invoice_id: string; amount_paise: number; currency: string },
@@ -25,7 +25,8 @@ export function verifiedSitePaymentDate(
 }
 
 export function siteStartLabel(value?: SiteStartDate) {
-  if (!value) return "Checking first payment…";
+  if (!value) return "Checking date…";
+  if (value.status === "free") return "No paid subscription";
   if (value.status === "awaiting") return "Awaiting first payment";
   if (value.status === "missing") return "First-payment evidence unavailable";
   return new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }).format(new Date(`${value.date}T00:00:00+05:30`));

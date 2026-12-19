@@ -1,7 +1,35 @@
 import { test, expect } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import { createHash } from "node:crypto";
+import { kolkataDay } from "../../src/lib/dashboard-date-range";
+import { displayDate, shiftDay } from "../../src/lib/format";
 import { requireDisposableLocalTarget } from "./disposable-local-target";
+import { createLocalOwnerFixture } from "./local-owner-fixture";
+
+test("My Sites shows a free site's reporting date and retries a failed date lookup", async ({ page }) => {
+  await createLocalOwnerFixture(page, "Free reporting QA");
+  const dates = "**/api/sites/start-dates**";
+  await page.route(dates, route => route.fulfill({ status: 503, json: {} }));
+  await page.goto("/my-sites");
+  const row = page.getByRole("row").filter({ hasText: "Free reporting QA sample site" });
+  const retry = page.getByRole("button", { name: "Retry dates" });
+  await expect(row).toContainText("First-payment evidence unavailable");
+  await page.unroute(dates);
+  await retry.click();
+  await expect(row).toContainText("No paid subscription");
+  await expect(row).toContainText("Free access");
+  await expect(retry).toHaveCount(0);
+  await expect(page.getByRole("columnheader", { name: "First payment date" })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(row.getByText("First payment date", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await row.getByRole("button", { name: /Manage site/ }).click();
+  await page.getByRole("menuitem", { name: "Manage subscription" }).click();
+  const dialog = page.getByRole("dialog", { name: /Subscription — Free reporting QA/ });
+  await expect(dialog).toContainText("No subscription required.");
+  await expect(dialog).toContainText("Reporting start date · 1 Jan 2026");
+  await expect(dialog).not.toContainText("First payment date");
+});
 
 test("Add Site stays locked until settlement, refreshes payment, and renews only after expiry", async ({ page }) => {
   const url = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "");
@@ -57,6 +85,8 @@ test("Add Site stays locked until settlement, refreshes payment, and renews only
   await page.getByRole("button", { name: "Login", exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.goto("/my-sites");
+  await expect(page.getByRole("row").filter({ hasText: "Existing free site" })).toContainText("No paid subscription");
+  await expect(page.getByRole("button", { name: "Retry dates" })).toHaveCount(0);
   await page.getByRole("button", { name: "Add Site", exact: true }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Project name").fill(`Paid site ${suffix}`);
@@ -139,8 +169,21 @@ test("Add Site stays locked until settlement, refreshes payment, and renews only
     payment: { id: payment, invoice, amount: 299900, currency: "INR", status: "captured", captured: true, refunded: 0 }, subscription_status: "active" };
   await rpc("settle_razorpay_test_charge", { provider_payment: payment, facts, checked: new Date().toISOString() });
   await expect(subscriptionDialog).toContainText("Paid access ends", { timeout: 15000 });
+  // Keep the paid period from local Supabase. Simulate its invoice being paid a day earlier.
+  const reportingStart = kolkataDay(new Date(start * 1000));
+  const paidOn = shiftDay(reportingStart, -1);
+  let missing = true;
+  await page.route("**/api/sites/start-dates**", route => route.fulfill({ json: {
+    [project.id]: missing ? { status: "missing" } : { status: "verified", date: paidOn },
+    [freeSite.data!.id]: { status: "free" },
+  } }));
   await page.reload();
   await expect(panel).toContainText("Active");
+  await expect(panel).toContainText("First-payment evidence unavailable");
+  missing = false;
+  await page.getByRole("button", { name: "Retry dates" }).click();
+  await expect(panel).toContainText(displayDate(paidOn));
+  await expect(page.getByRole("button", { name: "Retry dates" })).toHaveCount(0);
   await page.goto("/dashboard");
   await expect(page.getByRole("heading", { name: "Site standing" })).toBeVisible();
   await page.goto("/my-sites");
@@ -156,6 +199,9 @@ test("Add Site stays locked until settlement, refreshes payment, and renews only
   await page.getByRole("menuitem", { name: "Manage subscription" }).click();
   await expect.poll(() => statusChecks).toBeGreaterThan(0);
   await expect(subscriptionDialog).toContainText("Paid access ends");
+  await expect(subscriptionDialog).toContainText(`Reporting start date · ${displayDate(reportingStart)}`);
+  await expect(subscriptionDialog).toContainText(`First payment date · ${displayDate(paidOn)}`);
+  await expect(subscriptionDialog).toContainText("Reports begin on the first day of paid access.");
   await expect(subscriptionDialog.getByRole("button", { name: "Renew site" })).toHaveCount(0);
   // Replacement presentation: browser simulation only. Neither this response
   // nor a checkout dismiss can grant a period; SQL/route tests verify that gate.

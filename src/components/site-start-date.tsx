@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
+import { isCalendarDay, kolkataDay } from "@/lib/dashboard-date-range";
+import { displayDate } from "@/lib/format";
 import { siteStartLabel, type SiteStartDate } from "@/lib/site-start-date";
 
 export function useSiteStartDates(organizationId: string) {
@@ -24,6 +26,19 @@ export function useSiteStartDates(organizationId: string) {
   return { dates: state.company === organizationId ? state.dates : {}, error: state.company === organizationId && state.error, retry: () => setRetry(n => n + 1) };
 }
 
-export function SiteStartDateText({ value, error = false }: { value?: SiteStartDate; error?: boolean }) {
-  return <small className="cell-sub">Start date: {error ? "First-payment evidence unavailable" : siteStartLabel(value)}</small>;
+export function SiteSubscriptionDates({ reportingStart, firstPayment, retry }: {
+  reportingStart?: string | null;
+  firstPayment?: SiteStartDate;
+  retry: () => void;
+}) {
+  const start = reportingStart && isCalendarDay(reportingStart) && reportingStart <= kolkataDay() ? displayDate(reportingStart) : null;
+  const free = firstPayment?.status === "free";
+  return <div className="site-subscription-summary">
+    {(start || free) && <p><strong>Reporting start date</strong> · {start ?? "Not set"}</p>}
+    {!free && <p><strong>First payment date</strong> · {siteStartLabel(firstPayment)}</p>}
+    {start && firstPayment?.status === "verified" && <p className="muted">
+      Reports begin on the first day of paid access. The first invoice may be paid on a different day.
+    </p>}
+    {firstPayment?.status === "missing" && <button type="button" className="text-link" onClick={retry}>Retry dates</button>}
+  </div>;
 }

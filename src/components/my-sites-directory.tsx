@@ -18,8 +18,9 @@ export type SiteDirectoryRow = {
 
 const pageSize = 15;
 
-export function MySitesDirectory({ sites, currentSiteId, isAdmin, subscriptionSiteId, onAddSite, addSiteDisabled, onSelectSite, renderManagement, afterDirectory }: {
+export function MySitesDirectory({ sites, currentSiteId, isAdmin, dateLabel, subscriptionSiteId, onAddSite, addSiteDisabled, onSelectSite, renderManagement, afterDirectory }: {
   sites: SiteDirectoryRow[];
+  dateLabel: "Reporting start date" | "First payment date";
   currentSiteId: string;
   isAdmin: boolean;
   subscriptionSiteId?: string;
@@ -74,14 +75,14 @@ export function MySitesDirectory({ sites, currentSiteId, isAdmin, subscriptionSi
     </div>
     <div className="tab-motion-body" id="my-sites-results" role="tabpanel" aria-labelledby={`my-sites-tab-${tab}`}>
       {matchingSites.length ? <div className="site-directory"><table className="workspace-table">
-        <thead><tr><th>Site</th><th>Location</th><th>Start date</th>
+        <thead><tr><th>Site</th><th>Location</th><th>{dateLabel}</th>
           <th scope="col" className="site-status-heading">Status</th><th scope="col" className="site-actions-heading">Actions</th></tr></thead>
         <tbody>{visibleSites.map((site) => <tr key={site.id}>
           <td className="site-project-cell"><div className="site-project-name"><strong>{site.name}</strong>{currentSiteId === site.id && <span className="site-current-label">Current site</span>}</div>
             {isAdmin && site.status.toLowerCase() === "completed" && <Link href="/dashboard" onClick={() => onSelectSite(site)}>View history</Link>}
           </td>
           <td className="site-location-cell">{site.location}</td>
-          <td className="site-date-cell" data-table-column="date"><span className="mobile-site-date-label">Start date</span>{site.startDate}</td>
+          <td className="site-date-cell" data-table-column="date"><span className="mobile-site-date-label">{dateLabel}</span>{site.startDate}</td>
           {renderManagement(site)}
         </tr>)}</tbody>
       </table></div> : <div className="my-sites-empty" role="status">

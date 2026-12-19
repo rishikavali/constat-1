@@ -24,7 +24,7 @@ import { EmptyIllustration } from "./empty-illustration";
 import { filterApprovedEmployees } from "@/lib/approved-employees";
 import { readAllRows } from "@/lib/supabase/read-all";
 import { TrackingActionMenu } from "./tracking-action-menu";
-import { siteStartLabel } from "@/lib/site-start-date";
+import { siteStartLabel, type SiteStartDate } from "@/lib/site-start-date";
 import { MySitesDirectory } from "./my-sites-directory";
 import { SiteSetupAction } from "./dashboard-site-setup";
 import { employeeAccessLevel, summaryAccessHelp, workspaceHome } from "@/lib/workspace-access";
@@ -168,6 +168,8 @@ export function CloudMySites() {
   const requestedSubscription = useSearchParams().get("subscription");
   const [open, setOpen] = useState(false);
   const startDates = useSiteStartDates(selection.companyId);
+  const firstPayment = (id: string): SiteStartDate | undefined =>
+    startDates.error ? { status: "missing" } : startDates.dates[id];
   const createRequest = useRef<string | null>(null);
   const [checkoutSite, setCheckoutSite] = useState<{ id: string; name: string; company: string } | null>(null);
   const creating = useRef(false);
@@ -199,6 +201,7 @@ export function CloudMySites() {
     <>
       <MySitesDirectory
         key={subscriptionSiteId}
+        dateLabel="First payment date"
         subscriptionSiteId={subscriptionSiteId}
         sites={projects.map(project => ({
           id: project.id,
@@ -206,7 +209,7 @@ export function CloudMySites() {
           name: project.name,
           location: project.location,
           status: project.status,
-          startDate: startDates.error ? "First-payment evidence unavailable" : siteStartLabel(startDates.dates[project.id]),
+          startDate: siteStartLabel(firstPayment(project.id)),
         }))}
         currentSiteId={selection.projectId}
         isAdmin={role === "Super Admin"}
@@ -220,6 +223,8 @@ export function CloudMySites() {
             tableCells
             organizationId={project.organization_id}
             project={project}
+            firstPayment={firstPayment(project.id)}
+            retryDates={startDates.retry}
             onPaid={(projectId) => {
               if (projectId !== checkoutSite?.id) return;
               closeAddSite();
@@ -281,7 +286,7 @@ export function CloudMySites() {
           <Field label="Site location" required>
             <input maxLength={200} value={form.location} onChange={(event) => set("location", event.target.value)} />
           </Field>
-          <p className="hint">Start date: Awaiting first payment. Set automatically from the first verified paid period’s payment date (Asia/Kolkata).</p>
+          <p className="hint">Reporting starts on the first day of verified paid access. The first payment date is when the invoice is paid (IST).</p>
           <Field label="Description">
             <textarea maxLength={2000} value={form.description} onChange={(event) => set("description", event.target.value)} />
           </Field>
