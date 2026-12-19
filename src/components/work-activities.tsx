@@ -46,10 +46,7 @@ export function WorkActivitiesPage({
         projectId={projectId}
         groupId={group.id}
         title={group.name}
-        description={
-          group.description ||
-          "Review recorded work for your site."
-        }
+        description={group.description || "Review completed work by item and date."}
       />
       {activities.length ? <div className="group-summary-sections work-log-summary">
         {sheet && <SummarySection id="work-log-sheet-heading" label={sheet.label} href={withReportingPeriod(sheet.href, period)}>

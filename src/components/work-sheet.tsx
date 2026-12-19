@@ -94,7 +94,11 @@ export function WorkSheetPage({ projectId, onOpenHistory }: { projectId: string;
     if (rateRequested) dropFilters("rate", "unit");
   };
   return <div className="work-records-page work-sheet-page">
-    <RegisterHeader title={config.name} description="Record and review quantities executed for this site." dateControl={linkedDate ? null : undefined} />
+    <RegisterHeader title={config.name}
+      description={showItems
+        ? "Set up the work your team will measure and choose its units."
+        : "Record quantities completed against each work item."}
+      dateControl={linkedDate ? null : undefined} />
     <RegisterToolbar
       search={showItems
         ? <SearchInput value={itemSearch} onChange={setItemSearch} placeholder="Search work items…" />

@@ -228,7 +228,7 @@ function WorkDiaryPage({ projectId }: { projectId: string }) {
     .toSorted((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id));
   const addNote = writable ? <Button onClick={() => setEditing("new")}><Plus size={16} />Add daily note</Button> : undefined;
   return <div className="work-records-page work-diary-page">
-    <RegisterHeader title={config.name} description={config.description} />
+    <RegisterHeader title={config.name} description="Keep dated site notes, remarks, and photos." />
     <RegisterToolbar search={<SearchInput value={query} onChange={setQuery} placeholder="Search daily notes" />}
       action={addNote} />
     {detailId && !view && <p className="info-note" role="status">
