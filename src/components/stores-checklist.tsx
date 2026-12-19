@@ -111,7 +111,7 @@ export function StoresChecklistPage({ projectId }: { projectId: string }) {
   const closeItemEditor = () => { setItemEditor(null); lookup.retry(); };
 
   return <div className="stores-register">
-    <RegisterHeader title="Stores" description="Manage store items and record their daily usage."
+    <RegisterHeader title="Stores" description="List your site tools and equipment and record their daily use."
       dateControl={tab === "usage" ? undefined : null} />
     {!canViewItems && !canViewUsage ? <Empty title="Stores unavailable" description="Ask your site administrator for access." /> : <>
       <RegisterToolbar
