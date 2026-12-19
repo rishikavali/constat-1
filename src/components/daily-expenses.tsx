@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { businessDay } from "@/lib/entry-edit-window";
 import { prepareExpenseBill } from "@/lib/expense-bill";
 import { displayDate, money } from "@/lib/format";
-import { expensesInPeriod } from "@/lib/expense-register";
+import { dailyExpensesScope, expensesInPeriod } from "@/lib/expense-register";
 import { newId } from "@/lib/id";
 import { accountSchema, validateNewExpenseBill, type AccountEntry } from "@/lib/operations-models";
 import { canWrite } from "@/lib/permissions";
@@ -48,7 +48,7 @@ export function DailyExpensesPage({ projectId, companyId }: { projectId: string;
   const total = rows.reduce((sum, expense) => sum + expense.amount, 0);
   const add = <Button onClick={() => setEditing("new")}><Plus size={16} />Record expense</Button>;
   return <div className="daily-expenses-page">
-    <RegisterHeader title="Daily Expenses" description="Record and review site expenses." />
+    <RegisterHeader title="Daily Expenses" description={dailyExpensesScope} />
     <RegisterToolbar search={<SearchInput value={search} onChange={setSearch} placeholder="Search expenses…" />}
       action={canAdd ? add : undefined} />
     {outsideBoundary && <p className="error-message">This period is before this site’s reporting start date.</p>}

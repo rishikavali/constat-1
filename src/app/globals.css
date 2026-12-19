@@ -2603,6 +2603,7 @@ button.daily-report-text-link { padding: 0; border: 0; background: none; }
 .dashboard-standing-range-option[data-highlighted] { background: var(--surface-pale); }
 .dashboard-standing-range-summary { margin: 5px 4px 1px; padding: 11px 6px 4px; border-top: 1px solid var(--dashboard-line); color: var(--muted); font-size: 12px; white-space: normal; }
 .dashboard-standing-results { display: grid; gap: var(--summary-gap); min-width: 0; }
+.dashboard-standing-results .dashboard-cost-source { margin-top: 2px; text-align: center; }
 .dashboard-core-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: var(--summary-gap); }
 .dashboard-core-stats > .group-summary-card { display: grid; grid-template-rows: auto 1fr; }
 .dashboard-core-stats .summary-measure { align-self: center; }

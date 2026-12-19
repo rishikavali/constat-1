@@ -122,6 +122,7 @@ export function DashboardStandingResults({
           </SummarySection>}
           {show("diesel:cost") && <SummarySection href={reportHref("/diesel")} label={label("diesel:cost", "Diesel cost")}>
             <SummaryMeasure value={presence.diesel ? money(s.cost) : <span aria-label="No diesel entries in this period">—</span>} />
+            <p className="hint dashboard-cost-source">From {defaultMetricLabel(db, projectId, "diesel")}</p>
           </SummarySection>}
           </>}
       </section>}
@@ -139,10 +140,11 @@ export function DashboardStandingResults({
           href: reportHref(`/daily-machinery-usage?machineId=${encodeURIComponent(row.id)}`),
         }))} /> : <p className="hint">No machinery usage recorded in this period.</p>}
     </SummarySection>}
-    {show("operations:expenses") && <SummarySection label={label("operations:expenses", "Recorded site expenses")}
+    {show("operations:expenses") && <SummarySection label={label("operations:expenses", "Recorded daily expenses")}
       href={costsStatus === "ready" ? reportHref("/accounts") : undefined}>
       {costsStatus !== "ready" ? <DomainFeedback domain="costs" label="Expenses" status={costsStatus} /> :
         presence.expenses ? <SummaryMeasure value={money(operations.expenses)} /> : <p className="hint">No expense entries in this period.</p>}
+      <p className="hint dashboard-cost-source">From the {defaultMetricLabel(db, projectId, "accounts")} register</p>
     </SummarySection>}
     {show("operations:issues") && <SummarySection label="Currently open issues" href={issuesStatus === "ready" ? allDatesHref("/issues?status=Open") : undefined}>
       {issuesStatus !== "ready" ? <DomainFeedback domain="issues" label="Site issues" status={issuesStatus} /> : <SummaryMeasure value={number(issueCount)} />}

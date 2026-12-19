@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { reportLinkedDate } from "@/lib/daily-report-navigation";
 import { dateInputError } from "@/lib/dashboard-date-range";
+import { dailyExpensesScope } from "@/lib/expense-register";
 import { displayDate } from "@/lib/format";
 import { machineTypeField } from "@/lib/machine-register";
 import type { ReportSection } from "@/lib/operational-report";
@@ -196,6 +197,7 @@ function ReportConfiguration({ option, projectId, storeItems, initialDay = null 
         <div><dt>Matching records</dt><dd>{prepared.report.recordCount}</dd></div>
         {prepared.totals.map(total => <div key={total.key}><dt>{total.label}</dt><dd>{total.value}</dd></div>)}
       </dl>
+      {option.id === "accounts" && <p className="hint">{dailyExpensesScope}</p>}
       {!prepared.report.recordCount && <p className="hint">No matching records.</p>}
       {["daily", "machinery", "diesel", "daily-machinery-usage"].includes(option.id) && prepared.report.sections
         .filter(section => section.columns.includes(machineTypeField.title) && section.rows.length)

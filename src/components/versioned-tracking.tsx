@@ -1,6 +1,7 @@
 "use client";
 import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
 import { businessDay } from "@/lib/entry-edit-window";
+import { dailyExpensesScope } from "@/lib/expense-register";
 import { labourRegisterColumns } from "./records";
 import { LabourZoneDetails, LabourZoneFields } from "./labour-zones";
 import { blankLabourZone, labourZoneDrafts, labourZoneTotal, parseLabourZoneDrafts } from "../../shared/labour-zones";
@@ -143,6 +144,7 @@ export function VersionedTrackingPage({
   return (
     <div className={workforceRegister ? "workforce-register" : undefined}>
       <RegisterHeader title={config.name} description={config.description} dateControl={dated ? undefined : null} />
+      {id === "accounts" && <p className="hint">{dailyExpensesScope}</p>}
       <RegisterToolbar action={addAction} search={<SearchInput value={search} onChange={setSearch} placeholder="Search records…" />} />
       {machineIdFilter && <div className="machinery-register-filter">
         <span>Machine: <strong>{machines.get(machineIdFilter)?.values.name ||

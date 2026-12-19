@@ -242,7 +242,8 @@ test("remaining Phase 5 operations are cloud-backed, isolated, recoverable and r
   await expect(coreTotals.getByRole("region", { name: "Employees present", exact: true })).toContainText("1");
   await expect(coreTotals.getByRole("region", { name: "Labourers", exact: true })).toContainText("42");
   await expect(page.getByRole("region", { name: "Total work done" })).toContainText(`Water used ${suffix}`);
-  await expect(page.getByRole("region", { name: "Recorded site expenses" })).toContainText("₹1,200");
+  await expect(coreTotals.getByRole("region", { name: "Diesel cost", exact: true })).toContainText("₹2,300");
+  await expect(page.getByRole("region", { name: "Recorded daily expenses" })).toContainText("₹1,200");
 
   let failWorkforce = true;
   await page.route("**/rest/v1/technical_employees*", async (route) => {

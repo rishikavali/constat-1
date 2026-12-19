@@ -5,6 +5,37 @@ import type { Database } from "../../src/lib/models";
 
 const reportSelector = (page: Page) => page.getByRole("combobox", { name: "Report", exact: true });
 
+test("Dashboard, Daily Expenses and the report preview identify separate cost sources", async ({ page }, info) => {
+  await page.goto("/demo-login");
+  await page.getByRole("button", { name: "Explore as Super Admin" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  const diesel = page.getByRole("region", { name: "Diesel cost", exact: true });
+  const expenses = page.getByRole("region", { name: "Recorded daily expenses", exact: true });
+  const scope = "Daily Expenses entries only. Diesel Log has its own total.";
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(diesel.getByText("From Diesel Log", { exact: true })).toBeVisible();
+    await expect(diesel.getByText("₹59,945", { exact: true })).toBeVisible();
+    await expect(expenses.getByText("From the Daily Expenses register", { exact: true })).toBeVisible();
+    await expect(expenses.getByText("₹12,430", { exact: true })).toBeVisible();
+    await page.locator(".dashboard-core-stats").screenshot({ path: info.outputPath(`diesel-source-${width}.png`) });
+    await expenses.screenshot({ path: info.outputPath(`expenses-source-${width}.png`) });
+  }
+  await expenses.getByRole("link").click();
+  await expect(page.getByText(scope, { exact: true })).toBeVisible();
+  await expect(page.locator(".daily-expenses-table tfoot")).toContainText("₹12,430");
+  await page.locator(".records-heading").screenshot({ path: info.outputPath("daily-expenses-heading.png") });
+  await page.goto("/data");
+  await reportSelector(page).selectOption("accounts");
+  const preview = page.getByRole("region", { name: "Report preview" });
+  await expect(preview.getByText(scope, { exact: true })).toBeVisible();
+  await expect(preview).toContainText("₹12,430");
+  await preview.screenshot({ path: info.outputPath("daily-expenses-preview.png") });
+  await reportSelector(page).selectOption("diesel");
+  await expect(preview).not.toContainText(scope);
+  await expect(preview).toContainText("₹59,945");
+});
+
 test("On site opens the selected day's preview and sidebar search finds Reports in Data Management", async ({ page }, info) => {
   await page.goto("/demo-login");
   await page.getByRole("button", { name: "Explore as Super Admin" }).click();
