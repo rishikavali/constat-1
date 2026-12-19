@@ -36,7 +36,7 @@ export function SiteIssuesPage({ projectId }: { projectId: string; companyId: st
   const { db, role, readOnly, trackingMetricIds, deleteOperationalRecord } = useStore();
   const legacyOnly = useLegacyHistory();
   const writable = !readOnly && !legacyOnly && canWriteIssues(role, trackingMetricIds);
-  const { from, to, minimumDate } = useReportingPeriod();
+  const { from, to, minimumDate, period } = useReportingPeriod();
   const params = useSearchParams();
   const { search, setSearch, detailId, openDetail, closeDetail, scope } = useRegisterNavigation(projectId, "issue");
   const requestedStatus = params.get("status");
@@ -58,6 +58,10 @@ export function SiteIssuesPage({ projectId }: { projectId: string; companyId: st
   const rows = searched.filter(issue => tab === "All" || issueTab(issue) === tab)
     .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
   const filters = `${tab}:${from}:${to}:${search}`;
+  const emptyMessage = tab !== "Open" ? undefined : search.trim()
+    ? { title: "No matching records", description: "Try a different search." }
+    : { title: period.preset === "All time" ? "No open issues" : "No open issues for this period",
+        description: "Issues appear here until they’re resolved." };
   const closeView = () => closeDetail();
   const status = (issue: SiteIssue) => <span className="site-issue-badges">
     <Badge className="site-issue-status">{issue.status}</Badge>
@@ -77,7 +81,7 @@ export function SiteIssuesPage({ projectId }: { projectId: string; companyId: st
     </p>}
     <Table key={filters} rows={rows} className="site-issues-table" showAdditionalFields={false}
       rowView={{ label: issue => `View ${issue.title}`, open: issue => openDetail(issue.id) }}
-      recordList={{ totalCount: viewableRecordCount(all, minimumDate), periodCount: inPeriod.length,
+      recordList={{ totalCount: viewableRecordCount(all, minimumDate), periodCount: inPeriod.length, emptyMessage,
         history: { scope, filters }, onClear: () => { setSearch(""); setTab("All"); }, onChangePeriod: openReportingPeriodSelector }}
       columns={[
         { title: "Date", render: issue => displayDate(issue.date) },
@@ -87,7 +91,6 @@ export function SiteIssuesPage({ projectId }: { projectId: string; companyId: st
         { title: "Due date", render: issue => issue.targetResolutionDate ? displayDate(issue.targetResolutionDate) : <span className="muted">—</span> },
         { title: "Status", render: status },
       ]}
-      empty={tab === "All" ? "No issues yet." : `No ${tab.toLowerCase()} issues in this period.`}
       action={writable && <Button onClick={() => setEditing("new")}>Report issue</Button>}
     />
     {editing && <IssueForm key={editing === "new" ? "new" : editing.id} record={editing === "new" ? undefined : editing}

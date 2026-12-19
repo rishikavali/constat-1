@@ -542,6 +542,7 @@ export function Table<T extends { id: string }>({
       : emptyKind === "entries"
         ? { title: "No entries yet.", description: "Records will appear here when they are added.", action }
         : null;
+  const emptyMessage = recordList?.emptyMessage ?? recordEmpty;
   const footer = <div className="pagination">
     <span>{count > 1 || !recordRegister ? `${current * pageSize + 1}–${Math.min(rows.length, (current + 1) * pageSize)} of ` : ""}{rows.length} {recordNoun}{rows.length === 1 ? "" : "s"}</span>
     {(!recordRegister || count > 1) && <div>
@@ -553,7 +554,7 @@ export function Table<T extends { id: string }>({
   if (!rows.length)
     return (
       <div className={clsx("panel", recordRegister && "record-table-frame", className)}>
-        <Empty title={recordEmpty?.title ?? empty} description={recordEmpty?.description ?? emptyDescription}
+        <Empty title={emptyMessage?.title ?? empty} description={emptyMessage?.description ?? emptyDescription}
           action={recordEmpty?.action ?? action} illustration={emptyKind && emptyKind !== "entries" ? undefined : illustration} />
         {recordRegister && footer}
       </div>

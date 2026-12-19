@@ -1,6 +1,7 @@
 export type RecordListState = {
   totalCount: number;
   periodCount: number;
+  emptyMessage?: { title: string; description: string };
   onClear: () => void;
   onChangePeriod?: () => void;
   history?: { scope: string; filters: string };

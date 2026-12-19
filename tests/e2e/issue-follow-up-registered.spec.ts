@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "../../src/lib/supabase/database.types";
 import { displayDate, shiftDay, today } from "../../src/lib/format";
+import { setReportingPreset } from "./helpers";
 import { createLocalOwnerFixture } from "./local-owner-fixture";
 
 test("registered issue assignment is site-scoped and resolving captures the authenticated actor", async ({ page, browser }) => {
@@ -18,6 +19,12 @@ test("registered issue assignment is site-scoped and resolving captures the auth
   expect((await outsiderClient.rpc("site_issue_assignees", { target_project_id: owner.siteId })).data).toEqual([]);
 
   await page.goto("/issues?period=All+time");
+  const openTab = page.getByRole("tab", { name: /^Open\b/ });
+  const emptyTitle = page.locator(".site-issues-table").getByRole("heading");
+  const search = page.getByRole("textbox", { name: "Search site issues…" });
+  await openTab.click();
+  await expect(emptyTitle).toHaveText("No open issues");
+  await page.getByRole("tab", { name: /^All\b/ }).click();
   await page.getByRole("button", { name: "Report issue", exact: true }).first().click();
   const form = page.getByRole("dialog", { name: "Report issue" });
   await form.getByRole("textbox", { name: /^Issue/ }).fill("QA gate latch repair");
@@ -47,6 +54,13 @@ test("registered issue assignment is site-scoped and resolving captures the auth
     await expect(register.getByText("Overdue", { exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   }
+  await page.getByRole("tab", { name: /^Resolved\b/ }).click();
+  await expect(emptyTitle).toHaveText("No matching records");
+  await openTab.click();
+  await search.fill("unmatched issue");
+  await expect(emptyTitle).toHaveText("No matching records");
+  await page.getByRole("button", { name: "Clear search and filters" }).click();
+  await expect(page.getByRole("tab", { name: /^All\b/ })).toHaveAttribute("aria-selected", "true");
   await page.getByRole("button", { name: "View QA gate latch repair" }).click();
   const detail = page.getByRole("dialog", { name: "QA gate latch repair" });
   await expect(detail).toContainText(displayDate(yesterday));
@@ -63,6 +77,17 @@ test("registered issue assignment is site-scoped and resolving captures the auth
   expect(resolved.data).toMatchObject({ status: "resolved", resolved_by: owner.ownerId, resolved_by_name: "Issue follow-up QA",
     resolved_date: today(), resolution_notes: "Replaced the latch." });
   expect(resolved.data!.resolved_at).toBeTruthy();
+  await detail.locator(".record-view-actions").getByRole("button", { name: "Close" }).click();
+  await openTab.click();
+  await expect(emptyTitle).toHaveText("No open issues");
+  await search.fill("unmatched issue");
+  await expect(emptyTitle).toHaveText("No matching records");
+  await search.clear();
+  await expect(emptyTitle).toHaveText("No open issues");
+  await setReportingPreset(page, "Today");
+  await expect(emptyTitle).toHaveText("No open issues for this period");
+  await search.fill("unmatched issue");
+  await expect(emptyTitle).toHaveText("No matching records");
   await otherContext.close();
 });
 
