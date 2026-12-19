@@ -112,6 +112,15 @@ beforeEach(() => {
 });
 
 describe("dashboard record-aware empty states", () => {
+  it("identifies the selected site in the standing header even when project names match", () => {
+    const first = store.db.projects[0];
+    store.db.projects.push({ ...first, id: "second-site", location: "Veenavanka" });
+    const header = (id: string) => text(render(id).split('id="site-standing"')[1].split("</header>")[0]);
+    expect(header(site)).toContain(`${first.name} — ${first.location}`);
+    expect(header("second-site")).toContain(`${first.name} — Veenavanka`);
+    expect(header("second-site")).not.toContain(first.location);
+  });
+
   it("shows the daily panel before Site standing and defaults its range to the verified site start", () => {
     standingSelection = null;
     const html = render();

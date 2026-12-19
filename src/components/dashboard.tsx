@@ -60,11 +60,11 @@ function DashboardSections({ projectId }: { projectId: string }) {
   const standingTotalIds = useMemo(() => visibleDashboardSectionIds(options, null, "standing"), [options]);
   const { date: reportDate, selectDate, actorId } = useDailyReportDay(projectId, "/dashboard");
   const registerActivity = useDashboardRegisterActivity(projectId, reportDate);
-  const demoProject = db.projects.find((project) => project.id === projectId);
-  const demoCreatedAt = demoProject?.createdAt ? Date.parse(demoProject.createdAt) : NaN;
+  const site = db.projects.find(project => project.id === projectId);
+  const demoCreatedAt = site?.createdAt ? Date.parse(site.createdAt) : NaN;
   // Older browser-local demo sites predate the start-date field. Their saved
   // creation timestamp is the earliest known date for the site.
-  const demoStartDate = demoProject?.startDate ||
+  const demoStartDate = site?.startDate ||
     (Number.isFinite(demoCreatedAt) ? businessDay(demoCreatedAt) : undefined);
   return <div className="dashboard-page group-summary-page">
     <DashboardSiteSetup projectId={projectId} />
@@ -72,12 +72,14 @@ function DashboardSections({ projectId }: { projectId: string }) {
       visibleTotalIds={dailyTotalIds} totalsReady={preference.ready} totalsError={preference.error}
       onRetry={preference.retry} registerActivity={registerActivity} />
     <DashboardStandingPeriodProvider key={`${mode}:${actorId}:${projectId}`} actorId={actorId} projectId={projectId} mode={mode} demoStartDate={demoStartDate}>
-      <DashboardOverview projectId={projectId} options={options} visibleTotalIds={standingTotalIds} />
+      <DashboardOverview projectId={projectId} siteLabel={site ? `${site.name} — ${site.location}` : ""}
+        options={options} visibleTotalIds={standingTotalIds} />
     </DashboardStandingPeriodProvider>
   </div>;
 }
-function DashboardOverview({ projectId, options, visibleTotalIds }: {
+function DashboardOverview({ projectId, siteLabel, options, visibleTotalIds }: {
   projectId: string;
+  siteLabel: string;
   options: DashboardTotalOption[];
   visibleTotalIds: Set<string>;
 }) {
@@ -85,8 +87,10 @@ function DashboardOverview({ projectId, options, visibleTotalIds }: {
   return (
     <div className="dashboard-overview" id="site-standing">
       <header className="register-header dashboard-standing-header">
-        <PageHeading title="Site standing" hideIcon action={reporting.ready &&
-          <div className="register-date-control"><DashboardStandingDateRange showAppliedDates /></div>} />
+        <PageHeading title="Site standing" hideIcon action={<>
+          <span className="dashboard-standing-site muted">{siteLabel}</span>
+          {reporting.ready && <div className="register-date-control"><DashboardStandingDateRange showAppliedDates /></div>}
+        </>} />
       </header>
       <ReportingPeriodGate><DashboardStandingResults projectId={projectId} options={options} visibleTotalIds={visibleTotalIds} /></ReportingPeriodGate>
     </div>
