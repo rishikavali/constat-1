@@ -81,7 +81,7 @@ test("an Employee records a complete day and its registers, summaries and permit
     ...siteScope, material: "cement", transaction_type: "received", record_date: earlier, quantity: 40,
   })).error).toBeNull();
   await page.goto("/daily-machinery-usage");
-  await page.locator(".register-toolbar").getByRole("button", { name: "Record usage", exact: true }).click();
+  await page.locator(".register-toolbar").getByRole("button", { name: "Record one machine", exact: true }).click();
   const earlierUsage = page.getByRole("dialog", { name: "Record usage", exact: true });
   await earlierUsage.getByRole("textbox", { name: "Date", exact: true }).fill(earlier);
   await earlierUsage.getByRole("combobox", { name: /^Machine/ }).selectOption(craneId);
@@ -143,7 +143,7 @@ test("an Employee records a complete day and its registers, summaries and permit
     await onSite.getByRole("link", { name: "View usage sheet", exact: false }).click();
     await expect(staff.getByRole("dialog").getByRole("table").getByText("QA crane", { exact: true })).toBeVisible();
     await staff.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).first().click();
-    await staff.locator(".register-toolbar").getByRole("button", { name: "Record usage", exact: true }).click();
+    await staff.locator(".register-toolbar").getByRole("button", { name: "Record one machine", exact: true }).click();
     await usage.getByRole("combobox", { name: /^Machine/ }).selectOption({ label: "QA truck" });
     await recordMeterReadings(usage, "200", "220");
     await usage.getByRole("button", { name: "Save usage", exact: true }).click();

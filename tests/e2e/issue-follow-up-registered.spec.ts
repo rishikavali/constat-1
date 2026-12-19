@@ -85,7 +85,7 @@ test("a failed second batch save can retry without duplicating the first entry",
     await route.continue();
   });
   await page.goto("/daily-machinery-usage?period=All+time");
-  await page.getByRole("button", { name: "Daily batch", exact: true }).click();
+  await page.getByRole("button", { name: "Record multiple machines", exact: true }).click();
   const form = page.getByRole("dialog", { name: "Record daily machinery usage" });
   for (const [name, opening, closing] of [["QA Crane", "21.2", "23.5"], ["QA Truck", "100", "125.5"]]) {
     const row = form.locator(".daily-batch-row").filter({ hasText: name });

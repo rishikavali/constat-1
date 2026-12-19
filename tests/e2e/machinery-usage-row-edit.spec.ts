@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
+import { today } from "../../src/lib/format";
 import type { Database } from "../../src/lib/models";
+import { login } from "./helpers";
 
 async function clearDemoUsage(page: Page) {
   await page.evaluate(() => {
@@ -10,6 +12,39 @@ async function clearDemoUsage(page: Page) {
   });
 }
 
+test("Machinery Usage actions open one machine or the daily sheet", async ({ page }, info) => {
+  await login(page);
+  await clearDemoUsage(page);
+  await page.goto("/daily-machinery-usage");
+  const toolbar = page.locator(".daily-machinery-page .register-toolbar");
+  const one = toolbar.getByRole("button", { name: "Record one machine", exact: true });
+  const multiple = toolbar.getByRole("button", { name: "Record multiple machines", exact: true });
+
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
+    for (const button of [one, multiple]) {
+      await expect(button.locator("span")).toBeVisible();
+      expect(await button.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await toolbar.screenshot({ path: info.outputPath(`usage-actions-${width}.png`) });
+  }
+
+  await one.click();
+  const form = page.getByRole("dialog", { name: "Record usage", exact: true });
+  await expect(form.getByLabel("Choose date", { exact: true })).toHaveValue(today());
+  await expect(form.getByRole("combobox", { name: "Machine" })).toBeVisible();
+  await form.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(form).toBeHidden();
+
+  await multiple.click();
+  const sheet = page.getByRole("dialog", { name: "Record daily machinery usage", exact: true });
+  await expect(sheet.getByLabel("Choose date", { exact: true })).toHaveValue(today());
+  await expect(sheet.getByRole("region", { name: "Batch records" }).locator(".daily-batch-row").nth(1)).toBeVisible();
+  await sheet.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(sheet).toBeHidden();
+});
+
 test("two machines can be recorded on one date and editing one preserves the other", async ({ page }) => {
   await page.goto("/demo-login");
   await page.getByRole("button", { name: "Explore as Super Admin" }).click();
@@ -18,7 +53,7 @@ test("two machines can be recorded on one date and editing one preserves the oth
   await page.goto("/daily-machinery-usage");
 
   for (const [name, opening, closing] of [["Excavator 01", "1240", "1248"], ["Concrete Mixer 01", "680", "686"]]) {
-    await page.getByRole("button", { name: /Record usage/ }).click();
+    await page.getByRole("button", { name: /Record one machine/ }).click();
     const dialog = page.getByRole("dialog", { name: "Record usage" });
     await dialog.getByRole("combobox", { name: "Machine" }).selectOption({ label: name });
     await expect(dialog.getByRole("spinbutton", { name: "Opening meter (h)" })).toBeVisible();
@@ -65,7 +100,7 @@ test("negative usage is rejected and unknown units require an explicit choice", 
   await machine.getByRole("button", { name: "Save machine" }).click();
   await expect(machine).toBeHidden();
   await page.goto("/daily-machinery-usage");
-  await page.getByRole("button", { name: /Record usage/ }).click();
+  await page.getByRole("button", { name: /Record one machine/ }).click();
   const dialog = page.getByRole("dialog", { name: "Record usage" });
   await dialog.getByRole("combobox", { name: "Machine" }).selectOption({ label: "QA machine with unknown unit" });
   await expect(dialog.getByRole("combobox", { name: "Meter unit" })).toBeVisible();
@@ -96,7 +131,7 @@ test("configured kilometres carry into the compact mobile usage form", async ({ 
   await machine.getByRole("combobox", { name: /Meter unit/ }).selectOption("Kilometres");
   await machine.getByRole("button", { name: "Save machine" }).click();
   await page.goto("/daily-machinery-usage");
-  await page.getByRole("button", { name: /Record usage/ }).click();
+  await page.getByRole("button", { name: /Record one machine/ }).click();
   const usage = page.getByRole("dialog", { name: "Record usage" });
   await usage.getByRole("combobox", { name: "Machine" }).selectOption({ label: "QA tipper" });
   await expect(usage.getByRole("combobox", { name: "Meter unit" })).toHaveCount(0);
@@ -125,7 +160,7 @@ test("machinery batch keeps each machine's meter photos and calculates usage ind
   }
   await page.goto("/daily-machinery-usage");
 
-  await page.locator(".register-toolbar").getByRole("button", { name: "Record usage", exact: true }).click();
+  await page.locator(".register-toolbar").getByRole("button", { name: "Record one machine", exact: true }).click();
   const form = page.getByRole("dialog", { name: "Record usage" });
   const date = form.getByLabel("Choose date", { exact: true });
   const prior = new Date(`${await date.inputValue()}T12:00:00Z`);
@@ -137,7 +172,7 @@ test("machinery batch keeps each machine's meter photos and calculates usage ind
   await form.getByRole("button", { name: "Save usage" }).click();
   await expect(form).toBeHidden();
 
-  await page.getByRole("button", { name: "Daily batch" }).click();
+  await page.getByRole("button", { name: "Record multiple machines" }).click();
   const batch = page.getByRole("dialog", { name: "Record daily machinery usage" });
   const [excavator, truck] = ["QA batch excavator", "QA batch truck"].map(name =>
     batch.locator(".daily-batch-row").filter({ hasText: name }));
@@ -199,7 +234,7 @@ test("a mobile usage row deletes only its own saved record and updates the summa
   await page.goto("/daily-machinery-usage");
   let day = "";
   for (const [machine, closing] of [["Excavator 01", "10"], ["Concrete Mixer 01", "12"]]) {
-    await page.getByRole("button", { name: "Record usage", exact: true }).click();
+    await page.getByRole("button", { name: "Record one machine", exact: true }).click();
     const form = page.getByRole("dialog", { name: "Record usage" });
     day = await form.getByLabel("Choose date", { exact: true }).inputValue();
     await form.getByRole("combobox", { name: "Machine" }).selectOption({ label: machine });

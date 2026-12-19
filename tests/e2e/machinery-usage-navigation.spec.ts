@@ -11,7 +11,7 @@ async function saveUsageFixture(page: Page, daysAgo = 0) {
   await dialog.getByRole("button", { name: "Save machine" }).click();
   await expect(dialog).toBeHidden();
   await page.goto("/daily-machinery-usage");
-  await page.getByRole("button", { name: "Record usage" }).click();
+  await page.getByRole("button", { name: "Record one machine" }).click();
   const date = dialog.getByLabel("Choose date", { exact: true });
   const earlier = new Date(`${await date.inputValue()}T12:00:00Z`);
   earlier.setUTCDate(earlier.getUTCDate() - daysAgo);
@@ -62,7 +62,7 @@ test("saved usage remains usable while the fleet loads and after a fleet error",
     await expect(edit.getByRole("button", { name: "Save changes" })).toHaveCount(0);
     await edit.getByRole("button", { name: "Cancel" }).click();
     await expect(edit).toBeHidden();
-    await page.getByRole("button", { name: "Record usage", exact: true }).click();
+    await page.getByRole("button", { name: "Record one machine", exact: true }).click();
     await expect(add.getByRole("status")).toHaveText("Loading the site fleet…");
   } finally {
     release();
@@ -81,7 +81,7 @@ test("saved usage remains usable while the fleet loads and after a fleet error",
   await expect(page.getByRole("button", { name: /^Machinery Usage date range: Custom,/ })).toBeVisible();
   await expect(page.locator(".machinery-register-filter")).toContainText("QA mixer");
   await expect(row).toContainText("8 h");
-  await page.getByRole("button", { name: "Record usage", exact: true }).click();
+  await page.getByRole("button", { name: "Record one machine", exact: true }).click();
   await expect(add.getByRole("alert")).toContainText("Fleet temporarily unavailable");
   await page.unroute(request);
   await add.getByRole("button", { name: "Retry", exact: true }).click();

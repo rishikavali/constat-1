@@ -135,12 +135,16 @@ export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
   const linkedMachineName = machineFor(machineId)?.name ??
     entries.find(row => row.values.machineId === machineId)?.values.machineName ?? "Unavailable machine";
   const filters = `${machineId}:${from}:${to}:${search}`;
-  const recordUsage = allowedToEdit && <Button onClick={() => setEditing({})}><Plus size={16} />Record usage</Button>;
+  const recordUsage = allowedToEdit && <Button onClick={() => setEditing({})}>
+    <Plus size={16} aria-hidden="true" /><span>Record one machine</span>
+  </Button>;
   return <div className="daily-machinery-page machinery-register">
     <RegisterHeader title={config.name} description="View and record machine usage for this site."
       dateControl={<DashboardStandingDateRange label="Machinery Usage" />} />
     <RegisterToolbar search={<SearchInput value={search} onChange={setSearch} placeholder="Search records…" />}
-      secondaryActions={allowedToEdit && <Button variant="secondary" className="register-compress-secondary" aria-label="Daily batch" onClick={() => setBatch(true)}><ListChecks size={15} aria-hidden="true" /><span>Daily batch</span></Button>}
+      secondaryActions={allowedToEdit && <Button variant="secondary" onClick={() => setBatch(true)}>
+        <ListChecks size={15} aria-hidden="true" /><span>Record multiple machines</span>
+      </Button>}
       action={recordUsage} />
     {machineId && <div className="machinery-register-filter" role="status">
       <span>Machine: <strong>{linkedMachineName}</strong></span>

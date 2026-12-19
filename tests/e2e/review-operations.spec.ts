@@ -252,7 +252,7 @@ test("daily work, stores and machinery batches keep blank or existing rows untou
   await expect(workRows.filter({ hasText: "QA Drainage" })).toContainText(/12.5.*running ft/);
 
   await page.goto("/daily-machinery-usage?period=All+time");
-  await page.getByRole("button", { name: "Daily batch" }).click();
+  await page.getByRole("button", { name: "Record multiple machines" }).click();
   const usage = page.getByRole("dialog", { name: "Record daily machinery usage" });
   await usage.getByRole("textbox", { name: /^Date/ }).fill(date);
   const excavator = usage.locator(".daily-batch-row").filter({ hasText: "Excavator 01" });

@@ -5,7 +5,7 @@ import { setReportingPreset } from "./helpers";
 
 const registers = [
   ["/machinery", "Add machine", true],
-  ["/daily-machinery-usage", "Record usage", true],
+  ["/daily-machinery-usage", "Record one machine", true],
   ["/diesel", "Record diesel", true],
   ["/employees", "Add technical employee", false],
   ["/attendance", "Mark attendance", true],
@@ -57,7 +57,7 @@ async function openDemo(page: Page) {
     localStorage.setItem(key, JSON.stringify(db));
   });
   await page.goto("/daily-machinery-usage");
-  await page.getByRole("button", { name: "Record usage", exact: true }).click();
+  await page.getByRole("button", { name: "Record one machine", exact: true }).click();
   const usage = page.getByRole("dialog", { name: "Record usage", exact: true });
   await usage.getByRole("combobox", { name: "Machine" }).selectOption({ label: "Excavator 01" });
   await expect(usage.getByLabel(/Opening meter \(h\)/)).toBeVisible();
@@ -153,6 +153,13 @@ for (const width of [1440, 390, 320]) {
               expect(action.x, path).toBeGreaterThan(title.x);
               expect(Math.abs(title.y + title.height / 2 - action.y - action.height / 2), path).toBeLessThan(1);
             }
+          } else if (path === "/daily-machinery-usage" && width <= 520) {
+            const batch = toolbar.getByRole("button", { name: "Record multiple machines", exact: true });
+            const batchBox = (await batch.boundingBox())!;
+            expect(primaryBox.y).toBeGreaterThan(searchBox.y + searchBox.height);
+            expect(batchBox.y).toBe(primaryBox.y);
+            expect(batchBox.height).toBe(primaryBox.height);
+            expect(batchBox.x + batchBox.width).toBeLessThan(primaryBox.x);
           } else if (!mayWrap) expect(Math.abs(searchBox.y + searchBox.height / 2 - primaryBox.y - primaryBox.height / 2), path).toBeLessThan(1);
           else expect(primaryBox.y + primaryBox.height, path).toBeGreaterThanOrEqual(searchBox.y + searchBox.height);
           expect(searchBox.height, path).toBe(38);

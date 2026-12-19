@@ -79,7 +79,7 @@ test("a short mobile issue form keeps its final field and sticky actions reachab
 test("machinery validation identifies the first missing reading and the invalid closing reading", async ({ page }) => {
   await login(page);
   await page.goto("/daily-machinery-usage");
-  await page.locator(".register-toolbar").getByRole("button", { name: "Record usage" }).click();
+  await page.locator(".register-toolbar").getByRole("button", { name: "Record one machine" }).click();
   const dialog = page.getByRole("dialog", { name: "Record usage" });
   const fleet = dialog.getByRole("combobox", { name: /^Machine/ });
   await expect(fleet.locator("option")).not.toHaveCount(1);

@@ -113,3 +113,19 @@
   #main-content .record-table-frame > .pagination, .record-table-frame > .pagination { padding: 8px 10px; }
   .record-table-frame > .pagination .btn { min-width: 40px; min-height: 40px; }
 }
+
+@media (max-width: 520px) {
+  .daily-machinery-page .register-toolbar-search { max-width: none; }
+  #main-content .daily-machinery-page .register-toolbar-actions {
+    flex-basis: 100%;
+    max-width: 100%;
+    align-items: stretch;
+  }
+  .daily-machinery-page .register-toolbar-actions > .btn {
+    flex: 1 1 0;
+    padding-inline: 6px;
+    gap: 5px;
+    white-space: normal;
+    text-wrap: balance;
+  }
+}

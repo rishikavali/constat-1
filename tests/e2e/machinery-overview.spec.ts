@@ -68,7 +68,7 @@ test("Machinery overview shows dated diesel and site machines with their recorde
     ["Concrete Mixer 01", "680", "698.5", "Hours"],
     ["QA tipper", "12560", "12572", "Kilometres"],
   ]) {
-    await page.getByRole("button", { name: "Record usage" }).click();
+    await page.getByRole("button", { name: "Record one machine" }).click();
     const usage = page.getByRole("dialog", { name: "Record usage" });
     await usage.getByRole("combobox", { name: "Machine" }).selectOption({ label: name });
     if (await usage.getByRole("combobox", { name: "Meter unit" }).count())
@@ -84,7 +84,7 @@ test("Machinery overview shows dated diesel and site machines with their recorde
   await expect(page.locator(".machinery-usage-records-table")).toContainText("18.5 h");
   await expect(page.locator(".machinery-usage-records-table")).toContainText("12 km");
   expect(await registerTypography(page)).toEqual(machinesTypography);
-  await page.getByRole("button", { name: "Record usage" }).click();
+  await page.getByRole("button", { name: "Record one machine" }).click();
   const earlierUsage = page.getByRole("dialog", { name: "Record usage" });
   const date = earlierUsage.getByLabel("Choose date", { exact: true });
   const today = await date.inputValue();

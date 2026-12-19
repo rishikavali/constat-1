@@ -99,9 +99,9 @@ test("machine types and saved usage units stay readable across registers, summar
 });
 
 test("machine type search, details, forms and report exports use the linked machine", async ({ page }) => {
-  for (const [route, title, action, headers, reportId] of [
-    ["/diesel", "Diesel entry", "Record diesel", dieselColumns, "diesel"],
-    ["/daily-machinery-usage", "Machinery Usage", "Record usage", usageColumns, "daily-machinery-usage"],
+  for (const [route, title, action, formTitle, headers, reportId] of [
+    ["/diesel", "Diesel entry", "Record diesel", "Record diesel", dieselColumns, "diesel"],
+    ["/daily-machinery-usage", "Machinery Usage", "Record one machine", "Record usage", usageColumns, "daily-machinery-usage"],
   ] as const) {
     await page.setViewportSize({ width: 320, height: 844 });
     await page.goto(`${route}?period=All+time`);
@@ -133,13 +133,13 @@ test("machine type search, details, forms and report exports use the linked mach
     }
 
     await page.getByRole("button", { name: action, exact: true }).click();
-    const form = page.getByRole("dialog", { name: action, exact: true });
+    const form = page.getByRole("dialog", { name: formTitle, exact: true });
     await form.getByRole("combobox", { name: "Machine" }).selectOption("machine-1");
     await expect(form.getByText("Machine type: Long-reach tracked loader")).toBeVisible();
     await form.getByRole("button", { name: "Cancel", exact: true }).click();
     await page.getByRole("alertdialog", { name: "Unsaved changes" }).getByRole("button", { name: "Discard changes" }).click();
     if (reportId === "daily-machinery-usage") {
-      await page.getByRole("button", { name: "Daily batch", exact: true }).click();
+      await page.getByRole("button", { name: "Record multiple machines", exact: true }).click();
       const batch = page.getByRole("dialog", { name: "Record daily machinery usage" });
       await expect(batch.getByText("Machine type: Long-reach tracked loader")).toBeVisible();
       await batch.getByRole("button", { name: "Cancel", exact: true }).click();
