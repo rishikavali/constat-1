@@ -20,6 +20,7 @@ import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
 import { Button, Field, Modal, SearchInput, Table, UnsavedChangesPrompt } from "./ui";
 import { RegisterHeader, RegisterToolbar } from "./overview-header";
 import { RecordViewActions } from "./record-view-actions";
+import { CreateIssueFromNote } from "./site-issues";
 import { DefaultTrackingFields } from "./default-tracking-fields";
 import { useWorkLogTypes, type WorkLogType } from "./work-log-types";
 import { useReportEntryLink } from "./report-entry-link";
@@ -255,7 +256,9 @@ function WorkDiaryPage({ projectId }: { projectId: string }) {
       </dl><RecordViewActions record={view} onClose={closeDetail}
         onEdit={writable ? () => { setEditing(view); closeDetail(); } : undefined}
         deleteTitle={`Delete Work Diary entry on ${displayDate(view.date)}?`}
-        onDelete={writable ? () => deleteOperationalRecord("defaultTrackingEntries", view.id) : undefined} />
+        onDelete={writable ? () => deleteOperationalRecord("defaultTrackingEntries", view.id) : undefined}>
+        <CreateIssueFromNote key={view.id} note={view} />
+      </RecordViewActions>
     </Modal>}
     {writable && (editing || request.date) && <WorkDiaryForm key={editing && editing !== "new" ? editing.id : `new:${projectId}`}
       projectId={projectId} entries={entries} record={editing && editing !== "new" ? editing : undefined} initialDate={request.date ?? undefined}

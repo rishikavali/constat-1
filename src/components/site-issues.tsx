@@ -8,28 +8,34 @@ import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { issueIsOverdue, issueSchema, type SiteIssue } from "@/lib/operations-models";
 import { displayDate, displayTimestamp, inRange, today } from "@/lib/format";
-import { canWrite } from "@/lib/permissions";
+import { canWrite, type TestingRole } from "@/lib/permissions";
+import { defaultMetricConfiguration } from "@/lib/default-tracking";
+import { workspaceTrackingItems } from "@/lib/tracking-workspace";
+import { usesVersionedTracking, type VersionedTrackingEntry } from "@/lib/versioned-tracking";
 import { viewableRecordCount } from "@/lib/record-list-state";
 import { useStore } from "./store";
 import { Badge, Button, Field, focusInvalidField, Modal, ModalDismiss, SearchInput, Table } from "./ui";
 import { RecordViewActions } from "./record-view-actions";
 import { RegisterHeader, RegisterToolbar } from "./overview-header";
 import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
-import { SiteReadOnlyContext } from "./site-read-only";
+import { SiteWritesAllowedContext } from "./site-read-only";
+import { CloudDomainGate } from "./cloud-domain";
 import { RecordAttachment } from "./record-attachment";
-import { TrackingRecordValues, useLegacyHistory } from "./tracking-display";
+import { TrackingDisplayProvider, TrackingRecordValues, useLegacyHistory } from "./tracking-display";
+import { VersionedEntryForm } from "./versioned-tracking";
 import { useEntryWindow } from "./entry-edit-window";
 import { SmartSelect } from "./smart-select";
 import { relationName } from "./operation-config";
 
 type IssueTab = "All" | "Open" | "Resolved";
 const issueTab = (issue: SiteIssue) => issue.status === "Resolved" ? "Resolved" : "Open";
+const canWriteIssues = (role: TestingRole, metricIds: readonly string[] | null) =>
+  canWrite(role, "issues") && (metricIds === null || metricIds.includes("issues"));
 
 export function SiteIssuesPage({ projectId }: { projectId: string; companyId: string }) {
   const { db, role, readOnly, trackingMetricIds, deleteOperationalRecord } = useStore();
-  const siteReadOnly = useContext(SiteReadOnlyContext);
   const legacyOnly = useLegacyHistory();
-  const writable = !readOnly && !siteReadOnly && !legacyOnly && canWrite(role, "issues") && (trackingMetricIds === null || trackingMetricIds.includes("issues"));
+  const writable = !readOnly && !legacyOnly && canWriteIssues(role, trackingMetricIds);
   const { from, to, minimumDate } = useReportingPeriod();
   const params = useSearchParams();
   const { search, setSearch, detailId, openDetail, closeDetail, scope } = useRegisterNavigation(projectId, "issue");
@@ -115,7 +121,52 @@ export function SiteIssuesPage({ projectId }: { projectId: string; companyId: st
   </div>;
 }
 
-function IssueForm({ record, projectId, onClose }: { record?: SiteIssue; projectId: string; onClose: () => void }) {
+type IssuePrefill = Pick<SiteIssue, "date" | "description">;
+
+export function CreateIssueFromNote({ note }: { note: VersionedTrackingEntry }) {
+  const { db, role, mode, selection, trackingMetricIds } = useStore();
+  const siteWritable = useContext(SiteWritesAllowedContext);
+  const { projectId } = note;
+  if (!siteWritable || !canWriteIssues(role, trackingMetricIds) ||
+    (mode === "supabase" && selection.projectId !== projectId) ||
+    !workspaceTrackingItems(db, projectId).some(item => item.id === "issues")) return null;
+
+  const configured = usesVersionedTracking(db, projectId, "issues");
+  if (configured) {
+    const { parameters } = defaultMetricConfiguration(db, projectId, "issues");
+    if (!parameters.some(p => p.id === "description" && p.dataType === "text") ||
+      !parameters.some(p => p.id === "date" && p.dataType === "date")) return null;
+  }
+  return <CloudDomainGate domains={configured ? ["customTracking"] : ["issues"]}>
+    <TrackingDisplayProvider db={db} projectId={projectId} path="/issues">
+      <DiaryIssueAction note={note} configured={configured} />
+    </TrackingDisplayProvider>
+  </CloudDomainGate>;
+}
+
+function DiaryIssueAction({ note, configured }: { note: VersionedTrackingEntry; configured: boolean }) {
+  const entryWindow = useEntryWindow();
+  const [prefill, setPrefill] = useState<IssuePrefill | null>(null);
+  const close = () => setPrefill(null);
+  const open = () => {
+    const text = note.values.remarks?.trim() || note.values.works?.trim() || "";
+    setPrefill(entryWindow.isDateLocked(note.date)
+      ? { date: "", description: `Work Diary · ${displayDate(note.date)}\n${text}` }
+      : { date: note.date, description: text });
+  };
+  return <>
+    <Button type="button" variant="secondary" disabled={entryWindow.locked} onClick={open}>Create issue from this note</Button>
+    {entryWindow.locked && <span className="hint" role="status">{entryWindow.message}</span>}
+    {prefill && (configured
+      ? <VersionedEntryForm id="issues" projectId={note.projectId} initialDate={prefill.date}
+          initialIssueDescription={prefill.description} onClose={close} />
+      : <IssueForm projectId={note.projectId} prefill={prefill} onClose={close} />)}
+  </>;
+}
+
+function IssueForm({ record, projectId, prefill, onClose }: {
+  record?: SiteIssue; projectId: string; prefill?: IssuePrefill; onClose: () => void;
+}) {
   const { mode, user, saveOperationalRecord } = useStore();
   const entryWindow = useEntryWindow(record);
   const assignees = useIssueAssignees(projectId);
@@ -123,9 +174,9 @@ function IssueForm({ record, projectId, onClose }: { record?: SiteIssue; project
   const [initial] = useState(() => ({
     assignedTo: record?.assignedTo ?? "",
     target: record?.targetResolutionDate ?? "",
-    date: record?.date ?? today(),
+    date: record?.date ?? prefill?.date ?? today(),
     title: record?.title ?? "",
-    description: record?.description ?? "",
+    description: record?.description ?? prefill?.description ?? "",
   }));
   const [assignedTo, setAssignedTo] = useState(initial.assignedTo);
   const [target, setTarget] = useState(initial.target);
@@ -164,7 +215,9 @@ function IssueForm({ record, projectId, onClose }: { record?: SiteIssue; project
   };
   return <Modal open onClose={onClose} onBeforeClose={() => !submitting.current} hasUnsavedChanges={changed} title={record ? "Edit issue" : "Report issue"} description={null} className="site-issue-form-modal">
     <form className="record-form site-issue-form" onSubmit={save}>
-      <Field label="Date" required><DateInput required value={date} {...entryWindow.dateProps} onChange={setDate} /></Field>
+      <Field label="Date" required><DateInput required value={date} {...entryWindow.dateProps} onChange={setDate} />
+        {prefill?.date === "" && !date && <small className="hint">The diary date is outside the recording window. Choose an issue date.</small>}
+      </Field>
       <Field label="Issue" required error={titleError}><input required maxLength={200} value={title} onChange={event => {
         setTitle(event.target.value);
         setTitleError("");

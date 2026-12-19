@@ -306,6 +306,7 @@ export function VersionedEntryForm({
   projectId,
   record,
   initialDate,
+  initialIssueDescription,
   title,
   employeeType,
   onClose,
@@ -315,6 +316,7 @@ export function VersionedEntryForm({
   projectId: string;
   record?: VersionedTrackingEntry;
   initialDate?: string;
+  initialIssueDescription?: string;
   title?: string;
   employeeType?: EmployeeType;
   onClose: () => void;
@@ -335,6 +337,7 @@ export function VersionedEntryForm({
               .map((p) => [p.id, initialDate ?? businessDay()]),
           ),
           ...(isMaterialMetric(id) && definition.parameters.some((p) => p.id === "type") ? { type: "Received" } : {}),
+          ...(id === "issues" && initialIssueDescription !== undefined ? { description: initialIssueDescription } : {}),
           ...(employeeType && definition.parameters.some(p => p.id === "employeeType" && p.dataType === "text") ? { employeeType } : {}),
           ...(employeeType && definition.parameters.some(p => p.id === "status" && p.dataType === "text") ? { status: "Active" } : {}),
         },

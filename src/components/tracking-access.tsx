@@ -27,7 +27,7 @@ import { sameAccessIds } from "@/lib/unsaved-changes";
 import { linkedActivitySourceLists, type LinkedSource } from "@/lib/linked-metric";
 import { useStore } from "./store";
 import { Button, Empty, Field, Modal, UnsavedChangesPrompt } from "./ui";
-import { SiteReadOnlyContext } from "./site-read-only";
+import { SiteReadOnlyContext, SiteWritesAllowedContext } from "./site-read-only";
 import { isWorkItem } from "@/lib/work-sheet";
 import { saveTrackingAccess, type TrackingGrants } from "@/lib/supabase/tracking-access";
 import { WHOLE_WORK_SHEET } from "@/lib/whole-work-sheet-access";
@@ -526,7 +526,7 @@ export function TrackingEntryGate({
   path: string;
   children: React.ReactNode;
 }) {
-  const { db, selection, trackingMetricIds, trackingViewMetricIds, canViewSummaries } = useStore();
+  const { db, selection, trackingMetricIds, trackingViewMetricIds, canViewSummaries, readOnly } = useStore();
   const viewIds = trackingViewMetricIds ?? trackingMetricIds;
   const inherited = useContext(SiteReadOnlyContext);
   // Material Log checks each visible register's own grants, including on sites without legacy defaults.
@@ -556,8 +556,10 @@ export function TrackingEntryGate({
     action={<Link href={workspaceHome(canViewSummaries)}>Go to {canViewSummaries ? "Dashboard" : "On site"}</Link>}
   />;
   return (
-    <SiteReadOnlyContext.Provider value={inherited || viewOnly}>
-      {children}
-    </SiteReadOnlyContext.Provider>
+    <SiteWritesAllowedContext.Provider value={!readOnly}>
+      <SiteReadOnlyContext.Provider value={inherited || viewOnly}>
+        {children}
+      </SiteReadOnlyContext.Provider>
+    </SiteWritesAllowedContext.Provider>
   );
 }
