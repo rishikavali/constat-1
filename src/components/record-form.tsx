@@ -22,6 +22,7 @@ import { defaultMetricConfiguration, defaultMetricForRecord, validateDefaultValu
 import { DefaultTrackingFields } from "./default-tracking-fields";
 import { today, number } from "@/lib/format";
 import { displayDate } from "@/lib/format";
+import { formatQuantity } from "@/lib/quantity-display";
 import { dieselEntryMeterUnit, dieselMeterHistory, dieselMeterReadingLabel, lowerMeterReadingWarning, meterUnitPhrase, previousDieselMeterReading } from "@/lib/diesel-meter";
 import type { DieselLog } from "@/lib/models";
 import { newId } from "@/lib/id";
@@ -394,7 +395,7 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
             ? <LabourZoneFields key={field.key} zones={zones} change={setZones} savedCount={record && "count" in record ? Number(record.count) : undefined} />
             : renderField(field))}
           {collection === "diesel" && <div className="machinery-form-result" aria-live="polite">
-            <div><strong>Total amount</strong>{calculatedAmount !== null && <small>{number(Number(values.litres))} L × ₹{number(Number(values.costPerLitre))}/L</small>}</div>
+            <div><strong>Total amount</strong>{calculatedAmount !== null && <small>{formatQuantity(values.litres, 6)} L × ₹{number(Number(values.costPerLitre))}/L</small>}</div>
             <output>{calculatedAmount === null ? "—" : `₹${number(calculatedAmount, 2)}`}</output>
           </div>}
           {metricConfig && <DefaultTrackingFields config={metricConfig} values={trackingValues} onChange={setTrackingValues} isNew={!record}/>}

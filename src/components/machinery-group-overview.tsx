@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo } from "react";
 import { money, number } from "@/lib/format";
+import { formatQuantity } from "@/lib/quantity-display";
 import { compareMachineSummary, machineDieselTotals, machineSummaryDisambiguator } from "@/lib/machinery-overview";
 import { machineryOverviewRows, machineryUsageTotals, machineryUsageUnitLabel } from "@/lib/machinery-usage";
 import { withReportingPeriod, type ReportingPeriod } from "@/lib/reporting-period";
@@ -92,7 +93,7 @@ function DieselSummary({ item, projectId, from, to, period }: { item: GroupMetri
     <SummarySection className="machinery-overview-card" id="machinery-overview-diesel"
       label="Diesel Log" href={withReportingPeriod(item.href, period)}>
       <SummaryFigures className="machinery-overview-diesel-totals" figures={[
-        { label: "Total litres", value: totals.all.records ? <SummaryMeasure value={number(totals.all.litres)} unit="L" /> : <SummaryMeasure value="—" /> },
+        { label: "Total litres", value: totals.all.records ? <SummaryMeasure value={formatQuantity(totals.all.litres, totals.all.litreDecimals)} unit="L" /> : <SummaryMeasure value="—" /> },
         { label: "Total cost", value: <SummaryMeasure value={totals.all.records && totals.all.cost !== null ? money(totals.all.cost) : "—"} /> },
       ]} />
       <div className="machinery-overview-table-wrap work-value-table" tabIndex={0} role="region" aria-label="Diesel summary table">
@@ -105,7 +106,7 @@ function DieselSummary({ item, projectId, from, to, period }: { item: GroupMetri
             <th scope="row" className="work-name"><SummaryRecordLink href={withReportingPeriod(`${item.href}?machineId=${encodeURIComponent(machine.id)}`, period)}>
               <MachineName name={machine.name} detail={machineSummaryDisambiguator(machine, machines)} /></SummaryRecordLink></th>
             <td>{machineRegisterValue(machineRecords.get(machine.id)?.values, "type")}</td>
-            <td><AlignedMeasure value={total?.records ? number(total.litres) : null} unit="L" /></td>
+            <td><AlignedMeasure value={total?.records ? formatQuantity(total.litres, total.litreDecimals) : null} unit="L" /></td>
             <td className="machinery-overview-money">{total?.records && total.cost !== null ? money(total.cost) : "—"}</td>
           </tr>;
         }) : <tr><td colSpan={5} className="machinery-overview-empty">No diesel recorded in this period.</td></tr>}</tbody>

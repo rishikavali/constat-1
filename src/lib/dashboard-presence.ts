@@ -4,6 +4,7 @@ import {
 } from "./versioned-tracking";
 import type { Database } from "./models";
 import { inRange } from "./format";
+import { quantityDecimals } from "./quantity-display";
 
 // Presentation evidence only. Totals continue to come from the existing
 // statistics functions; a missing entry is not inferred from its total.
@@ -42,6 +43,7 @@ export function dashboardPresence(
       db.defaultTrackingEntries,
     ].some((rows) => rows.some((row) => row.projectId === projectId)),
     diesel: diesel.length > 0,
+    dieselDecimals: diesel.reduce((max, row) => Math.max(max, quantityDecimals(row.litres)), 0),
     attendance: attendance.length > 0,
     labour: labour.length > 0,
     dieselDates: new Set(diesel.map((row) => row.date)),

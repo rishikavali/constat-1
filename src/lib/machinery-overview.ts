@@ -1,5 +1,6 @@
 import type { Database } from "./models";
 import { dieselAmount } from "./diesel-amount";
+import { quantityDecimals } from "./quantity-display";
 import { projectVersionedEntries } from "./versioned-tracking";
 import type { MachineryUsageUnit } from "./machinery-usage";
 
@@ -36,15 +37,19 @@ export type MachineDieselTotal = {
 
 /** Aggregate fills independently of usage, keyed by the saved machine ID. */
 export function machineDieselTotals(db: Database, projectId: string, from: string, to: string) {
-  const byMachine = new Map<string, MachineDieselTotal>();
-  let all: MachineDieselTotal = { machineId: "", litres: 0, cost: null, records: 0 };
+  type Summary = MachineDieselTotal & { litreDecimals: number };
+  const empty = (machineId: string): Summary => ({ machineId, litres: 0, litreDecimals: 0, cost: null, records: 0 });
+  const byMachine = new Map<string, Summary>();
+  let all = empty("");
   for (const row of projectVersionedEntries(db).diesel) {
     if (row.projectId !== projectId || (from && row.date < from) || (to && row.date > to)) continue;
     const amount = dieselAmount(row);
-    const prior = byMachine.get(row.machineId) ?? { machineId: row.machineId, litres: 0, cost: null, records: 0 };
-    const merge = (current: MachineDieselTotal): MachineDieselTotal => ({
+    const prior = byMachine.get(row.machineId) ?? empty(row.machineId);
+    const decimals = quantityDecimals(row.litres);
+    const merge = (current: Summary): Summary => ({
       ...current,
       litres: current.litres + row.litres,
+      litreDecimals: Math.max(current.litreDecimals, decimals),
       cost: amount === null || (current.records > 0 && current.cost === null)
         ? null : (current.cost ?? 0) + amount,
       records: current.records + 1,

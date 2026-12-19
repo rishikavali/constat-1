@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useId, useState, type MouseEvent } from "react";
 import { type CustomTrackingDefinition, type CustomTrackingEntry } from "@/lib/custom-tracking";
 import { money } from "@/lib/format";
-import { formatWorkQuantity, workQuantityDecimals } from "@/lib/work-quantity-display";
+import { formatQuantity, quantityDecimals } from "@/lib/quantity-display";
 import { workItemPricedTotalsForRange, workItemRatesForSite, workItemTotalsForRange, workItemUnit,
   type WorkItemRateEvent } from "@/lib/work-sheet";
 import { SummaryRecordLink } from "./summary-register-link";
@@ -30,7 +30,7 @@ export function WorkValueTable({ items, entries, rateEvents, from = "", to = "",
     // Limit floating-point tails to the precision of the records included in each unit's sum.
     const decimals = new Map<string, number>();
     const notePrecision = (unit: string, raw: string) => {
-      decimals.set(unit, Math.max(decimals.get(unit) ?? 0, workQuantityDecimals(raw)));
+      decimals.set(unit, Math.max(decimals.get(unit) ?? 0, quantityDecimals(raw)));
     };
     const priced = canViewValues ? workItemPricedTotalsForRange(item.definition, entries, rateFor, from, to, notePrecision) : [];
     const plain = !canViewValues ? workItemTotalsForRange(item.definition, entries, from, to, notePrecision) : [];
@@ -38,7 +38,7 @@ export function WorkValueTable({ items, entries, rateEvents, from = "", to = "",
     const lines: Line[] = canViewValues
       ? priced.length ? priced : [{ unit, quantity: null, rate: rateFor(item.definition.id, unit) ?? null, value: null }]
       : plain.length ? plain.map(row => ({ ...row, rate: null, value: null })) : [{ unit, quantity: null, rate: null, value: null }];
-    return { item, lines: lines.map(line => ({ ...line, displayQuantity: formatWorkQuantity(line.quantity, decimals.get(line.unit)) })) };
+    return { item, lines: lines.map(line => ({ ...line, displayQuantity: formatQuantity(line.quantity, decimals.get(line.unit)) })) };
   });
   const allLines = rows.flatMap(row => row.lines);
   const pricedLines = allLines.filter(line => line.value !== null);

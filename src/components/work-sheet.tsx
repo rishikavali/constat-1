@@ -10,7 +10,7 @@ import { businessDay } from "@/lib/entry-edit-window";
 import { customMetricSnapshot, customTrackingEntrySchema, entryParameterValues, type CustomTrackingDefinition, type CustomTrackingEntry } from "@/lib/custom-tracking";
 import { defaultMetricConfiguration } from "@/lib/default-tracking";
 import { displayDate, inRange, money } from "@/lib/format";
-import { formatWorkQuantity } from "@/lib/work-quantity-display";
+import { formatQuantity } from "@/lib/quantity-display";
 import { newId } from "@/lib/id";
 import { canWrite } from "@/lib/permissions";
 import { visibleWorkItems } from "@/lib/work-item-selection";
@@ -194,7 +194,7 @@ export function WorkSheetPage({ projectId, onOpenHistory }: { projectId: string;
   </div>;
 }
 
-const workEntryQuantity = (row: CustomTrackingEntry) => formatWorkQuantity(entryParameterValues(row)[WORK_QUANTITY]);
+const workEntryQuantity = (row: CustomTrackingEntry) => formatQuantity(entryParameterValues(row)[WORK_QUANTITY]);
 
 function WorkEntryDetails({ record, definition, canEdit, onClose, onEdit }: {
   record: CustomTrackingEntry; definition: CustomTrackingDefinition; canEdit: boolean;

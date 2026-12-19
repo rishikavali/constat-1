@@ -18,6 +18,7 @@ import {
   type MaterialType,
 } from "@/lib/models";
 import { displayDate, inRange, money, number } from "@/lib/format";
+import { formatQuantity } from "@/lib/quantity-display";
 import { useStore } from "./store";
 import {
   Badge,
@@ -131,7 +132,7 @@ export function RecordDetails({
         <div><dt>Machine</dt><dd><strong>{machine?.name || "Historical machine"}</strong></dd></div>
         <div><dt>{machineTypeField.title}</dt><dd>{machineRegisterValue(machine, "type")}</dd></div>
         <div><dt>Date</dt><dd>{displayDate(diesel.date)}</dd></div>
-        <div><dt>Diesel filled</dt><dd>{number(diesel.litres, 6)} L</dd></div>
+        <div><dt>Diesel filled</dt><dd>{formatQuantity(diesel.litres)} L</dd></div>
         <div><dt>Total cost</dt><dd>{amount === null ? "—" : money(amount)}</dd></div>
         {Number.isFinite(diesel.costPerLitre) && <div><dt>Rate per litre</dt><dd>{money(diesel.costPerLitre)}/L</dd></div>}
         <div><dt>Meter reading</dt><dd>{number(diesel.meterReading, 6)}{meterUnit ? ` ${meterUnit}` : ""}</dd></div>
@@ -279,7 +280,7 @@ export function RecordsPage({
                 {
                   title: "Quantity",
                   className: "numeric-column",
-                  render: (r) => <span className="machinery-register-measure"><strong>{number((r as DieselLog).litres)}</strong>{" "}<span className="work-unit">L</span></span>,
+                  render: (r) => <span className="machinery-register-measure"><strong>{formatQuantity((r as DieselLog).litres)}</strong>{" "}<span className="work-unit">L</span></span>,
                 },
                 {
                   title: "Amount",

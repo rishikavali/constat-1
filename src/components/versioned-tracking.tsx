@@ -35,6 +35,7 @@ import {
 } from "@/lib/versioned-tracking";
 import { newId } from "@/lib/id";
 import { displayDate, inRange, money } from "@/lib/format";
+import { formatQuantity } from "@/lib/quantity-display";
 import { canWrite } from "@/lib/permissions";
 import { defaultTrackingCatalog } from "@/lib/default-tracking";
 import type { Collection, EmployeeType } from "@/lib/models";
@@ -185,7 +186,7 @@ export function VersionedTrackingPage({
               const { quantity } = recordedDieselAmounts(entry.values);
               const unit = entry.definition.parameters.find(field => field.id === "litres")?.unit;
               return quantity === null ? "—" : <span className="machinery-register-measure">
-                <strong>{number(quantity, 6)}</strong><span className="work-unit">{unit}</span></span>;
+                <strong>{formatQuantity(entry.values.litres)}</strong><span className="work-unit">{unit}</span></span>;
             } },
             { title: "Amount", className: "numeric-column", render: entry => {
               const { amount } = recordedDieselAmounts(entry.values);
@@ -308,6 +309,8 @@ export function VersionedTrackingPage({
                 <dd>{attachment ? <RecordAttachment path={value} title={p.name} />
                   : p.id === "status" && value ? <Badge>{value}</Badge>
                   : related ? relationName(detailDb, p.id, value, projectId)
+                  : id === "diesel" && p.id === "litres" && p.dataType === "number" && value?.trim()
+                    ? `${formatQuantity(value)}${savedUnit ? ` ${savedUnit}` : ""}`
                   : p.dataType === "number" && savedUnit === "₹" && value?.trim() ? money(Number(value))
                   : defaultTrackingValue(value, p.dataType, savedUnit)}</dd>
               </div>;
@@ -496,7 +499,7 @@ export function VersionedEntryForm({
           {useZones && <LabourZoneFields zones={zones} change={setZones} savedCount={Number(record?.values.count ?? 0)} />}
         </fieldset>
         {id === "diesel" && <div className="machinery-form-result" aria-live="polite">
-          <div><strong>Total amount</strong>{dieselTotal !== null && <small>{number(Number(values.litres))} L × ₹{number(Number(values.costPerLitre))}/L</small>}</div>
+          <div><strong>Total amount</strong>{dieselTotal !== null && <small>{formatQuantity(values.litres)} L × ₹{number(Number(values.costPerLitre))}/L</small>}</div>
           <output>{dieselTotal === null ? "—" : `₹${number(dieselTotal, 2)}`}</output>
         </div>}
         {error && !fieldError && (
