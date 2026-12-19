@@ -384,7 +384,7 @@ describe("dashboard record-aware empty states", () => {
     const compact = onSite();
     expect(text(compact)).toContain("Future dateYou can start recording activity on the selected date.");
     expect(compact).not.toContain(notice);
-    expect(compact).toContain("Other register activity");
+    expect(text(compact)).toContain("Other registers with activity0");
     expect(compact).toContain("Today</button>");
     expect(compact).not.toContain("Workforce attendance");
 
@@ -396,7 +396,7 @@ describe("dashboard record-aware empty states", () => {
 
     store.db.labour = [];
     store.db.accounts = [{ ...createSeed(photo).accounts[1], date: future }];
-    expect(text(onSite())).toContain("Other register activity1");
+    expect(text(onSite())).toContain("Other registers with activity1");
     expect(onSite()).toContain(notice);
     expect(onSite()).not.toContain('id="daily-report-future"');
     store.db.accounts = [];
@@ -562,7 +562,7 @@ describe("dashboard record-aware empty states", () => {
     expect(positions.every(position => position >= 0)).toBe(true);
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
     expect(html).not.toContain('id="daily-report-work"');
-    expect(text(html)).toContain("Other register activity");
+    expect(text(html)).toContain("Other registers with activity");
     expect(html).not.toContain('href="/dashboard/totals?');
     expect(html).not.toContain("Reporting period ·");
   });

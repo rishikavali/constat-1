@@ -1,4 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
+import { displayDate, shiftDay } from "../../src/lib/format";
+import type { Database } from "../../src/lib/models";
+import { login } from "./helpers";
 
 const captions = ["South footing", "Rebar cage", "Excavation", "Site approach", "Deck works", "Drainage", "Canal works", "North approach"];
 const photos = [
@@ -71,6 +74,54 @@ async function seedOnSite(page: Page) {
   await page.reload();
   return { onSite, dates };
 }
+
+test("On site counts other registers once and explains zero alongside saved daily records", async ({ page }, info) => {
+  expect(new URL(info.project.use.baseURL!).hostname).toMatch(/^(localhost|127\.0\.0\.1)$/);
+  await login(page);
+  const card = page.locator(".dashboard-daily-report--overview");
+  const picker = card.getByLabel("Choose report date");
+  const today = await picker.inputValue();
+  const activeDay = shiftDay(today, -2);
+  const cardOnlyDay = shiftDay(today, -3);
+  await page.evaluate(day => {
+    const key = "constat.database.v1";
+    const db: Database = JSON.parse(localStorage.getItem(key)!);
+    // Leave attendance, labour, machinery usage and the diary in place on this day.
+    db.diesel = db.diesel.filter(row => row.date !== day);
+    db.accounts = db.accounts.filter(row => row.date !== day);
+    localStorage.setItem(key, JSON.stringify(db));
+  }, cardOnlyDay);
+  await page.reload();
+
+  const title = "Other registers with activity";
+  const trigger = card.getByRole("button", { name: new RegExp(`^${title}`) });
+  const panel = page.getByRole("dialog", { name: title });
+  const explanation = "Each register with entries counts once, excluding attendance, labour counts, machinery usage and Work Diary shown separately on the card.";
+  for (const [day, width] of [[activeDay, 1440], [cardOnlyDay, 390]] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await picker.fill(day);
+    await expect(trigger).toBeVisible();
+    expect(await card.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    if (day === cardOnlyDay) {
+      for (const name of ["View attendance", "View labour count", "View usage sheet", "View diary entry"]) {
+        await expect(card.getByRole("link", { name, exact: true })).toBeVisible();
+      }
+    }
+    const count = Number(await trigger.locator(".register-activity-count").innerText());
+    await trigger.click();
+    await expect(panel).toHaveAccessibleDescription(`${displayDate(day)} · ${explanation}`);
+    await expect(panel.getByRole("link")).toHaveCount(count);
+    if (day === activeDay) {
+      expect(count).toBeGreaterThan(0);
+      await expect(panel.getByRole("link", { name: /Diesel Log.*3 entries/ })).toBeVisible();
+    } else {
+      expect(count).toBe(0);
+      await expect(panel.getByText("No other registers have entries for this day.")).toBeVisible();
+    }
+    await panel.getByRole("button", { name: "Close" }).click();
+    await expect(panel).toBeHidden();
+  }
+});
 
 test("On site handles large diary galleries and machinery lists at representative widths", async ({ page }, info) => {
   expect(new URL(info.project.use.baseURL!).hostname).toMatch(/^(localhost|127\.0\.0\.1)$/);

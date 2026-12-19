@@ -12,6 +12,9 @@ import { useReportingPeriod } from "./reporting-period";
 import { useStore } from "./store";
 import { Button, IconTile, Modal } from "./ui";
 
+const activityTitle = "Other registers with activity";
+const activityDescription = "Each register with entries counts once, excluding attendance, labour counts, machinery usage and Work Diary shown separately on the card.";
+
 const icons = {
   diesel: Truck, accounts: Wallet,
   cement: Package, steel: Package, "fine-aggregate": Package, "coarse-aggregate": Package, "store-usage": Package,
@@ -51,16 +54,16 @@ export function DashboardRegisterActivity({ projectId, date, activity }: {
     <Button type="button" variant="secondary" className="register-activity-trigger" aria-haspopup="dialog"
       onClick={() => replaceRegisterLocation(dashboardReportHref(projectId, date, "/dashboard", true))}>
       <BookText size={16} aria-hidden="true" />
-      <span>Other register activity</span>
+      <span>{activityTitle}</span>
       <span className="register-activity-count" aria-live="polite">{failed ? "—" : loading ? "…" : rows.length}</span>
     </Button>
-    {open && <Modal open title="Other register activity" description={displayDate(date)}
+    {open && <Modal open title={activityTitle} description={`${displayDate(date)} · ${activityDescription}`}
       onClose={() => replaceRegisterQuery(query => query.delete("registerActivity"))}>
       {failed ? <div className="info-note" role="alert">
         <p>Register activity could not be loaded.</p>
         <Button variant="secondary" onClick={retry}>Retry</Button>
       </div> : loading ? <p className="hint" role="status">Loading register activity…</p>
-        : !rows.length ? <p className="hint">No other register activity for this day.</p>
+        : !rows.length ? <p className="hint">No other registers have entries for this day.</p>
           : <ul className="register-activity-list">{rows.map(row => {
             const Icon = icons[row.id as keyof typeof icons] ?? BookText;
             return <li key={row.id}><Link
