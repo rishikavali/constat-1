@@ -4,9 +4,11 @@ import Link from "next/link";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, NotebookPen, Truck, Users } from "lucide-react";
 import { businessDay } from "@/lib/entry-edit-window";
+import { dateInputError } from "@/lib/dashboard-date-range";
 import { dailyReportActivity, type DailyReportActivity } from "@/lib/daily-report";
-import { dailyRecordHref, datedWorkItemHref } from "@/lib/daily-report-navigation";
+import { dailyRecordHref, dailyReportPreviewHref, datedWorkItemHref } from "@/lib/daily-report-navigation";
 import { displayDate, number, shiftDay } from "@/lib/format";
+import { siteReportOptions } from "@/lib/site-reports";
 import { DashboardMachineTable } from "./dashboard-machine-table";
 import { DashboardRegisterActivity, type useDashboardRegisterActivity } from "./dashboard-register-activity";
 import { visibleWorkItems } from "@/lib/work-item-selection";
@@ -14,7 +16,7 @@ import { useEntryWindow } from "./entry-edit-window";
 import { defaultMetricLabel } from "@/lib/default-tracking";
 import type { CloudDomain } from "@/lib/supabase/operations";
 import { DiaryPhotoGallery } from "./diary-photo-gallery";
-import { useKolkataToday } from "./site-date-boundary";
+import { useReportingPeriod } from "./reporting-period";
 import { DailyReportRecording } from "./daily-report-recording";
 import { useStore, type DailyRecordingMetric } from "./store";
 import { SummaryMeasure } from "./summary-register-link";
@@ -34,7 +36,7 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
   hasRegisters?: boolean;
   registerActivity?: ReturnType<typeof useDashboardRegisterActivity>;
 }) {
-  const { db, mode, selection, cloudDomains, refreshCloudDomain, trackingViewMetricIds, trackingMetricIds, readOnly } = useStore();
+  const { db, mode, selection, cloudDomains, refreshCloudDomain, trackingViewMetricIds, trackingMetricIds, canViewSummaries, readOnly } = useStore();
   const [recording, setRecording] = useState<{ metric: DailyRecordingMetric; projectId: string; date: string } | null>(null);
   const recordingScroll = useRef<{ left: number; top: number } | null>(null);
   useLayoutEffect(() => {
@@ -46,9 +48,11 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
     return () => cancelAnimationFrame(frame);
   }, [recording]);
   const showRegisterActivity = Boolean(registerActivity);
-  const todayInIndia = useKolkataToday();
+  const { now: todayInIndia, ready, minimumDate } = useReportingPeriod();
   const dashboardHeading = date === todayInIndia ? "Today on site" : "On site";
   const viewMetricIds = trackingViewMetricIds ?? trackingMetricIds;
+  const canViewDailyReport = canViewSummaries && ready && !dateInputError(date, minimumDate ?? undefined, todayInIndia) &&
+    siteReportOptions(db, projectId, viewMetricIds, canViewSummaries).some(option => option.id === "daily");
   const entryWindow = useEntryWindow(undefined, totalsReady && !readOnly);
   const report = useMemo(() => activity ?? dailyReportActivity(db, projectId, date, viewMetricIds),
     [activity, db, projectId, date, viewMetricIds]);
@@ -208,6 +212,9 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
   return <section className={`group-summary-card dashboard-daily-report${showRegisterActivity ? " dashboard-daily-report--overview" : ""}`} aria-labelledby="today-on-site-title">
     <header className="register-header daily-report-header">
       <PageHeading title={showRegisterActivity ? dashboardHeading : "On site"} headingId="today-on-site-title" hideIcon
+        titleLabel={canViewDailyReport && <Link className="daily-report-text-link" href={dailyReportPreviewHref(projectId, date)}>
+          View daily report <ChevronRight size={14} aria-hidden="true" />
+        </Link>}
         action={<div className="daily-report-actions">
         {registerActivity && <DashboardRegisterActivity projectId={projectId} date={date} activity={registerActivity} />}
         <div className="daily-report-date-controls" role="group" aria-label="Daily report date">

@@ -2367,6 +2367,11 @@ td.table-action-column .entry-window-notice {
 .dashboard-standing-header h1,
 .dashboard-daily-report--overview .daily-report-header h1 { font-weight: 600; }
 .daily-report-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px 16px; min-width: 0; }
+.daily-report-header .page-heading-title { justify-content: space-between; }
+.daily-report-header .daily-report-text-link { margin: 0; min-height: 30px; font-weight: 500; }
+@media (min-width: 681px) {
+  .app-shell main .register-header.daily-report-header > .page-heading { grid-template-columns: minmax(max-content, 1fr) minmax(0, auto); }
+}
 .register-activity-trigger.btn { min-height: 40px; max-width: 100%; white-space: normal; text-align: left; }
 .register-activity-trigger svg { flex: none; }
 .register-activity-count { min-width: 18px; padding: 1px 4px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface-hover); text-align: center; font-variant-numeric: tabular-nums; }
@@ -3393,10 +3398,10 @@ body:has(.tracking-access-modal) [data-sonner-toast].tracking-access-saved-toast
 .stores-manage-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .work-item-open { border: 0; padding: 0; background: none; color: inherit; text-align: left; text-decoration: underline; text-underline-offset: 3px; font: inherit; cursor: pointer; overflow-wrap: anywhere; }
 .work-item-open:focus-visible, .stores-usage-choices button:focus-visible, .stores-detail-link:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }
-.sidebar-work-item-search-results { display: grid; padding: 4px 7px 8px; gap: 2px; }
-.sidebar-work-item-search-results a { display: flex; align-items: center; justify-content: space-between; min-height: 36px; gap: 8px; border-radius: 6px; padding: 7px 8px; color: var(--foreground); text-decoration: none; overflow-wrap: anywhere; }
-.sidebar-work-item-search-results a:hover, .sidebar-work-item-search-results a:focus-visible { background: var(--surface); }
-.sidebar-work-item-search-results small { color: var(--muted); white-space: nowrap; }
+.sidebar-search-results { display: grid; padding: 4px 7px 8px; gap: 2px; }
+.sidebar-search-results a { display: flex; align-items: center; justify-content: space-between; min-height: 36px; gap: 8px; border-radius: 6px; padding: 7px 8px; color: var(--foreground); text-decoration: none; overflow-wrap: anywhere; }
+.sidebar-search-results a:hover, .sidebar-search-results a:focus-visible { background: var(--surface); }
+.sidebar-search-results small { color: var(--muted); white-space: nowrap; }
 .work-sheet-items-table .workspace-table { table-layout: fixed; }
 .work-sheet-items-table :is(th, td) { white-space: normal; overflow-wrap: anywhere; }
 .work-sheet-items-table th:first-child { width: 50%; }

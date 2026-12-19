@@ -64,6 +64,7 @@ import { TrackingEntryGate } from "./tracking-access";
 import { trackingGroupIdFromPath, sidebarTrackingGroups } from "@/lib/tracking-group-navigation";
 import { visibleWorkItems } from "@/lib/work-item-selection";
 import { searchSidebarGroups, trackingSearchEmptyMessage } from "@/lib/sidebar-search";
+import { siteReportOptions } from "@/lib/site-reports";
 import {
   resolveProjectSelection,
   selectableProjects,
@@ -407,11 +408,14 @@ export function AppShell() {
   const isTrackingGroup = (id: string) =>
     id !== "dashboard" && id !== "settings";
   const searchedGroups = searchSidebarGroups(navigationGroups, searchValue);
-  const workItemSearchResults = searchValue.trim() ? visibleWorkItems(db, projectId, trackingViewMetricIds ?? trackingMetricIds)
-    .filter(item => item.label.toLocaleLowerCase().includes(searchValue.trim().toLocaleLowerCase())) : [];
+  const query = searchValue.trim().toLocaleLowerCase();
+  const reportsMatch = !!query && "reports".includes(query) &&
+    siteReportOptions(db, projectId, trackingViewMetricIds ?? trackingMetricIds, canViewSummaries).length > 0;
+  const workItemSearchResults = query ? visibleWorkItems(db, projectId, trackingViewMetricIds ?? trackingMetricIds)
+    .filter(item => item.label.toLocaleLowerCase().includes(query)) : [];
   const hasMatchingGroups = searchedGroups.some(
     (group) => isTrackingGroup(group.id) && !group.hidden,
-  ) || workItemSearchResults.length > 0;
+  ) || reportsMatch || workItemSearchResults.length > 0;
   const [expansion, setExpansion] = useState<{ projectId: string; groupId: string | null }>({ projectId, groupId: null });
   const expandedGroupId = expansion.projectId === projectId ? expansion.groupId : null;
   if (expansion.projectId !== projectId) {
@@ -757,7 +761,13 @@ export function AppShell() {
                       </button>
                     )}
                   </div>
-                  {workItemSearchResults.length > 0 && <div className="sidebar-work-item-search-results" aria-label="Work Sheet search results">
+                  {reportsMatch && <div className="sidebar-search-results">
+                    <Link href="/data#reports" aria-label="Reports" prefetch={false}
+                      onNavigate={() => { focusDestination.current = mobileOpen; setMobileOpen(false); }}>
+                      Reports<small>Data Management</small>
+                    </Link>
+                  </div>}
+                  {workItemSearchResults.length > 0 && <div className="sidebar-search-results" aria-label="Work Sheet search results">
                     {workItemSearchResults.map(item => <Link key={item.id} href={item.href}
                       onClick={event => navigateWorkspace(event, item.href)}>{item.label}<small>Work Sheet</small></Link>)}
                   </div>}

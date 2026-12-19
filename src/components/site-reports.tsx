@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
+import { reportLinkedDate } from "@/lib/daily-report-navigation";
 import { dateInputError } from "@/lib/dashboard-date-range";
 import { displayDate } from "@/lib/format";
 import { machineTypeField } from "@/lib/machine-register";
@@ -29,9 +31,10 @@ const formats = [
 export function SiteReports({ projectId }: { projectId: string }) {
   const { db, trackingViewMetricIds, trackingMetricIds, canViewSummaries } = useStore();
   const options = siteReportOptions(db, projectId, trackingViewMetricIds ?? trackingMetricIds, canViewSummaries);
-  const [reportId, setReportId] = useState("");
+  const linkedDay = reportLinkedDate(useSearchParams(), projectId);
+  const [reportId, setReportId] = useState(linkedDay ? "daily" : "");
   const selected = options.find(option => option.id === reportId) ?? options[0];
-  return <section className="panel site-report-panel" aria-labelledby="site-reports-heading">
+  return <section id="reports" className="panel site-report-panel" aria-labelledby="site-reports-heading">
     <h2 id="site-reports-heading">Reports</h2>
     {selected ? <>
       <Field label="Report" className="site-report-selector">
@@ -40,16 +43,13 @@ export function SiteReports({ projectId }: { projectId: string }) {
         </SmartSelect>
       </Field>
       <CloudDomainGate domains={selected.domains}>
-        <SelectedReport key={selected.id} option={selected} projectId={projectId} />
+        {selected.id === "store-usage"
+          ? <StoreUsageReport option={selected} projectId={projectId} />
+          : <ReportConfiguration key={selected.id} option={selected} projectId={projectId}
+              initialDay={selected.id === "daily" ? linkedDay : null} />}
       </CloudDomainGate>
     </> : <p className="hint">You don’t have access to any reports for this site.</p>}
   </section>;
-}
-
-function SelectedReport({ option, projectId }: { option: SiteReportOption; projectId: string }) {
-  return option.id === "store-usage"
-    ? <StoreUsageReport option={option} projectId={projectId} />
-    : <ReportConfiguration option={option} projectId={projectId} />;
 }
 
 function StoreUsageReport({ option, projectId }: { option: SiteReportOption; projectId: string }) {
@@ -62,16 +62,17 @@ function StoreUsageReport({ option, projectId }: { option: SiteReportOption; pro
   return <ReportConfiguration option={option} projectId={projectId} storeItems={lookup.items} />;
 }
 
-function ReportConfiguration({ option, projectId, storeItems }: {
+function ReportConfiguration({ option, projectId, storeItems, initialDay = null }: {
   option: SiteReportOption;
   projectId: string;
   storeItems?: readonly { id: string; name: string }[];
+  initialDay?: string | null;
 }) {
   const { db, mode, trackingViewMetricIds, trackingMetricIds, canViewSummaries, canViewWorkValues, confirmReportAccess } = useStore();
   const viewIds = trackingViewMetricIds ?? trackingMetricIds;
   const shared = useReportingPeriod();
   const [period, setPeriod] = useState<ReportingPeriod>({ preset: "All time" });
-  const [pickedDay, setDay] = useState<string | null>(null);
+  const [pickedDay, setDay] = useState(initialDay);
   const [search, setSearch] = useState("");
   const [filterId, setFilterId] = useState("");
   const [format, setFormat] = useState<ReportFormat>(option.dates === "day" ? "pdf" : "csv");

@@ -109,6 +109,8 @@ test("registered Employees use the selected day's permitted data and only a Supe
     await expect(staff).toHaveURL(/\/on-site$/);
     await expect(card).toContainText("11");
     await expect(card.getByText("Labourers", { exact: true })).toBeVisible();
+    const dailyShortcut = staff.getByRole("link", { name: "View daily report", exact: true });
+    await expect(dailyShortcut).toHaveCount(0);
     await expect(card.getByText("Employees present", { exact: true })).toHaveCount(0);
     await expect(card.getByRole("heading", { name: /Work Diary|Machinery Usage/ })).toHaveCount(0);
     await expect(staff.getByRole("heading", { name: "Site standing" })).toHaveCount(0);
@@ -152,6 +154,9 @@ test("registered Employees use the selected day's permitted data and only a Supe
     await sidebarSearch.fill("Labour");
     await expect(navigation.getByRole("link", { name: "Labour Count / Day", exact: true })).toHaveAttribute("href", "/labour");
     await expect(navigation.getByRole("link", { name: "Workforce", exact: true })).toHaveCount(0);
+    const reportsLink = navigation.getByRole("link", { name: "Reports", exact: true });
+    await sidebarSearch.fill("report");
+    await expect(reportsLink).toBeVisible();
     await staff.getByRole("button", { name: "Close navigation", exact: true }).tap();
 
     const origin = new URL(page.url()).origin;
@@ -174,7 +179,7 @@ test("registered Employees use the selected day's permitted data and only a Supe
     await expect(card).toBeVisible();
     expect((await employee.rpc("set_employee_summary_access", { target_membership_id: membershipId, enabled: true })).error?.code).toBe("42501");
     expect((await employee.from("organization_memberships").update({ can_view_summaries: true }).eq("id", membershipId)).error?.code).toBe("42501");
-    await staff.goto("/data");
+    await staff.goto(`/data?reportSite=${siteId}&reportDate=${yesterday}#reports`);
     const reports = staff.getByRole("combobox", { name: "Report", exact: true });
     await expect(reports.locator("option")).toContainText(["Labour Count / Day", "Work Sheet"]);
     await expect(reports.locator('option[value="daily"]')).toHaveCount(0);
@@ -220,6 +225,17 @@ test("registered Employees use the selected day's permitted data and only a Supe
     }
     await staff.goto(`/dashboard?reportSite=${siteId}&reportDate=${today}`);
     await expect(staff.getByRole("heading", { name: "Site standing" })).toBeVisible();
+    await staff.getByRole("button", { name: "Previous day", exact: true }).tap();
+    await expect(dailyShortcut).toHaveAttribute("href", `/data?reportSite=${siteId}&reportDate=${yesterday}#reports`);
+    await dailyShortcut.tap();
+    await expect(reports).toHaveValue("daily");
+    const dailyPreview = staff.getByRole("region", { name: "Report preview" });
+    await expect(dailyPreview).toContainText(displayDate(yesterday));
+    await expect(dailyPreview).toContainText("Summary access QA sample site");
+    await expect(dailyPreview).toContainText("6 workers");
+    await expect(dailyPreview).not.toContainText("11 workers");
+    await staff.goBack();
+    await expect(staff.getByLabel("Choose report date")).toHaveValue(yesterday);
     await staff.getByRole("button", { name: "Open account menu" }).tap();
     await expect(staffAccount.getByText("Co-admin", { exact: true })).toBeVisible();
     await staff.keyboard.press("Escape");
@@ -301,6 +317,12 @@ test("registered Employees use the selected day's permitted data and only a Supe
     const siteSelect = staff.getByRole("combobox", { name: "Current project" }).filter({ visible: true });
     await siteSelect.selectOption(secondSite);
     await expect(card).toContainText("No tracking access assigned");
+    await expect(dailyShortcut).toHaveCount(0);
+    await staff.getByRole("button", { name: "Open navigation" }).tap();
+    await sidebarSearch.fill("Reports");
+    await expect(reportsLink).toHaveCount(0);
+    await expect(navigation.getByText("No matching groups or metrics")).toBeVisible();
+    await staff.getByRole("button", { name: "Close navigation", exact: true }).tap();
     await expect(card.getByRole("heading", { name: "Work executed today", exact: true })).toHaveCount(0);
 
     await setLevel("co-admin");

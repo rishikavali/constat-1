@@ -19,6 +19,11 @@ export function dashboardReportHref(siteId: string, date: string, path: "/dashbo
   return `${path}?${params}`;
 }
 
+export function dailyReportPreviewHref(siteId: string, date: string) {
+  const params = new URLSearchParams({ reportSite: siteId, reportDate: date });
+  return `/data?${params}#reports`;
+}
+
 export function datedWorkItemHref(href: string, siteId: string, date: string) {
   const [path, query = ""] = href.split("?");
   const params = new URLSearchParams(query);

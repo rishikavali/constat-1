@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { dashboardReportHref, datedWorkItemHref, reportDateStorageKey, reportLinkedDate, storedReportDate } from "@/lib/daily-report-navigation";
+import { dailyReportPreviewHref, dashboardReportHref, datedWorkItemHref, reportDateStorageKey, reportLinkedDate, storedReportDate } from "@/lib/daily-report-navigation";
 
 describe("Daily report navigation", () => {
+  it("opens the existing report area with a day scoped to the linked site", () => {
+    const url = new URL(dailyReportPreviewHref("site-a", "2026-11-09"), "https://example.test");
+    expect(url.pathname + url.hash).toBe("/data#reports");
+    expect(reportLinkedDate(url.searchParams, "site-a")).toBe("2026-11-09");
+    expect(reportLinkedDate(url.searchParams, "site-b")).toBeNull();
+  });
+
   it("keeps browser-session dates separate by account and site", () => {
     const siteA = reportDateStorageKey("demo", "person-a", "site-a");
     expect(siteA).not.toBe(reportDateStorageKey("demo", "person-a", "site-b"));

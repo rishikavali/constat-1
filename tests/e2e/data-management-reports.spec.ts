@@ -1,9 +1,51 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
-import { shiftDay, today } from "../../src/lib/format";
+import { displayDate, shiftDay, today } from "../../src/lib/format";
 import type { Database } from "../../src/lib/models";
 
 const reportSelector = (page: Page) => page.getByRole("combobox", { name: "Report", exact: true });
+
+test("On site opens the selected day's preview and sidebar search finds Reports in Data Management", async ({ page }, info) => {
+  await page.goto("/demo-login");
+  await page.getByRole("button", { name: "Explore as Super Admin" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  const card = page.locator(".dashboard-daily-report");
+  const action = card.getByRole("link", { name: "View daily report", exact: true });
+  const yesterday = shiftDay(today(), -1);
+  await card.getByRole("button", { name: "Next day" }).click();
+  await expect(action).toHaveCount(0);
+  await card.getByLabel("Choose report date").fill(yesterday);
+  await expect(action).toBeVisible();
+  for (const width of [390, 900, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(action).toBeInViewport();
+    expect(await card.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await card.locator(".daily-report-header").screenshot({ path: info.outputPath(`report-action-${width}.png`) });
+  }
+  await action.click();
+  await expect(reportSelector(page)).toHaveValue("daily");
+  const preview = page.getByRole("region", { name: "Report preview" });
+  await expect(preview).toBeInViewport();
+  await expect(preview).toContainText("Daily site report");
+  await expect(preview).toContainText("Residential Tower");
+  await expect(preview).toContainText(displayDate(yesterday));
+  const reportDate = page.getByRole("textbox", { name: "Report date", exact: true });
+  await expect(reportDate).toHaveValue(displayDate(yesterday));
+  await page.goBack();
+  await expect(card.getByLabel("Choose report date")).toHaveValue(yesterday);
+  const sidebar = page.locator("#workspace-sidebar");
+  const search = sidebar.getByRole("searchbox", { name: "Search tracking groups and metrics" });
+  const result = sidebar.getByRole("link", { name: "Reports", exact: true });
+  await expect(result).toHaveCount(0);
+  await search.fill("  rEpOrTs ");
+  await expect(result).toBeVisible();
+  await expect(sidebar.getByText("No matching groups or metrics")).toHaveCount(0);
+  await result.click();
+  await expect(page).toHaveURL(/\/data#reports$/);
+  await expect(page.getByRole("heading", { name: "Data Management", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Reports", exact: true })).toBeInViewport();
+  await expect(reportDate).toHaveValue(displayDate(today()));
+});
 
 async function exportCsv(page: Page) {
   const download = page.waitForEvent("download");

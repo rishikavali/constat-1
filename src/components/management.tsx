@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import {
   Download,
   Upload,
@@ -26,7 +26,11 @@ export function DataManagement({ projectId = "" }: { projectId?: string }) {
   return <>
     <PageHeading title="Data Management" description="Configure and export reports for the selected site." />
     {projectId ? <CloudBillingGate projectId={projectId}>
-      <CloudDomainGate domains={["customTracking"]}><SiteReports projectId={projectId} /></CloudDomainGate>
+      <CloudDomainGate domains={["customTracking"]}>
+        <Suspense fallback={<p className="hint" role="status">Opening reports…</p>}>
+          <SiteReports projectId={projectId} />
+        </Suspense>
+      </CloudDomainGate>
     </CloudBillingGate> : <p className="hint">Select a site to configure a report.</p>}
     {mode === "demo" && role === "Super Admin" && <DemoDataTools />}
   </>;
