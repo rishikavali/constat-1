@@ -22,10 +22,10 @@ import { renewalState, replacementRestriction, prepaidCoverageMessage, stalledRe
 type State = { status: string; effective_slots: number; period_end: string | null; subscription_status: string | null; requires_payment: boolean };
 type Management = SubscriptionDetails;
 
-export function SiteSubscription({ organizationId, project, firstPayment, retryDates, actions, setupAction, onPaid, tableCells = false, statusNote }: {
-  organizationId: string; project: { id: string; name: string }; actions?: ReactNode; setupAction?: ReactNode;
+export function SiteSubscription({ organizationId, project, firstPayment, retryDates, actions, setupAction, onPaid, dateCell, statusNote }: {
+  organizationId: string; project: { id: string; name: string }; actions?: (hasSetupAction: boolean) => ReactNode; setupAction?: ReactNode;
   firstPayment?: SiteStartDate; retryDates: () => void;
-  onPaid?: (projectId: string) => void; tableCells?: boolean; statusNote?: ReactNode;
+  onPaid?: (projectId: string) => void; dateCell?: ReactNode; statusNote?: ReactNode;
 }) {
   const { supabase } = useStore();
   const [open, setOpen] = useState(false);
@@ -150,15 +150,18 @@ export function SiteSubscription({ organizationId, project, firstPayment, retryD
     finally { reconciling.current = false; setBusy(false); }
   }
   const statusView = <div className="site-subscription-summary">{rowStatus}{statusNote}</div>;
+  const readOnly = deleting || !state || !!error || state.requires_payment &&
+    !(state.status === "paid" && !!state.period_end && Date.parse(state.period_end) > checkedAt);
+  // The menu's checklist does not require the additional canTrack lookup.
+  const hasSetupAction = !!setupAction && !!access?.canTrack && !readOnly;
   const actionsView = <div className="site-row-actions">
       {display?.label === "Expired — read-only" && <Button type="button" variant="secondary" disabled={busy || !!error || accessError || deleting}
         onClick={() => { setOpen(true); setMessage(""); void provider.refresh(); }}>Review renewal</Button>}
-      <SiteReadOnlyContext.Provider value={deleting || !state || !!error || state.requires_payment &&
-        !(state.status === "paid" && !!state.period_end && Date.parse(state.period_end) > checkedAt)}>
-        {access?.canTrack && setupAction}
+      <SiteReadOnlyContext.Provider value={readOnly}>
+        {hasSetupAction && setupAction}
         <SiteActionMenu name={project.name}>
           <Button role="menuitem" type="button" variant="secondary" aria-haspopup="dialog" disabled={busy || !state || !!error || deleting} onClick={() => { setOpen(true); setMessage(""); void provider.refresh(); }}>Manage subscription</Button>
-          {deleting ? <p className="muted">Deletion pending. Retry below.</p> : actions}
+          {deleting ? <p className="muted">Deletion pending. Retry below.</p> : actions?.(hasSetupAction)}
           <hr role="separator" />
           <DeleteSiteButton project={{ ...project, organization_id: organizationId }} />
         </SiteActionMenu>
@@ -217,8 +220,9 @@ export function SiteSubscription({ organizationId, project, firstPayment, retryD
             <PaymentMethod controller={paymentMethod} showRefresh={false} /></details>)}
       </div>
     </Modal>;
-  if (tableCells) return <>
+  if (dateCell) return <>
     <td id={`subscription-${project.id}`} className="site-status-cell">{statusView}</td>
+    {dateCell}
     <td className="site-actions-cell">{actionsView}</td>
     {managementDialog}
   </>;

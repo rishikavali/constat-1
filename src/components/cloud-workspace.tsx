@@ -216,11 +216,11 @@ export function CloudMySites() {
         onAddSite={openAddSite}
         addSiteDisabled={saving}
         onSelectSite={site => selectWorkspace(site.companyId, site.id)}
-        renderManagement={site => {
+        renderManagement={(site, dateCell) => {
           const project = projects.find(row => row.id === site.id)!;
           return role === "Super Admin" ? <SiteSubscription
             key={`${project.organization_id}:${project.id}`}
-            tableCells
+            dateCell={dateCell}
             organizationId={project.organization_id}
             project={project}
             firstPayment={firstPayment(project.id)}
@@ -232,10 +232,14 @@ export function CloudMySites() {
             }}
             statusNote={holds[project.id] === "pausing" && <p role="alert">Read-only. Billing pause is not yet confirmed; retry completion.</p>}
             setupAction={project.status === "active" && <SiteSetupAction companyId={project.organization_id} projectId={project.id} />}
-            actions={<><EditSiteButton project={project} />
-              {project.status === "active" && <SiteSetupAction menuItem companyId={project.organization_id} projectId={project.id} />}
+            actions={hasSetupAction => <><EditSiteButton project={project} />
+              {!hasSetupAction && project.status === "active" && <SiteSetupAction menuItem companyId={project.organization_id} projectId={project.id} />}
               {project.status === "completed" ? holds[project.id] === "pausing" ? <CompleteSiteButton project={project} label="Retry completion" /> : <RenewSiteButton project={project} /> : <CompleteSiteButton project={project} />}</>}
-          /> : <><td className="site-status-cell"><Badge>{project.status === "completed" ? "Completed — read-only" : "Assigned"}</Badge></td><td className="site-actions-cell">{project.status === "completed" ? <Link href={workspaceHome(canViewSummaries)} onClick={() => selectWorkspace(project.organization_id, project.id)}>View history</Link> : <span className="muted">—</span>}</td></>;
+          /> : <>
+            <td className="site-status-cell"><Badge>{project.status === "completed" ? "Completed — read-only" : "Assigned"}</Badge></td>
+            {dateCell}
+            <td className="site-actions-cell">{project.status === "completed" ? <Link href={workspaceHome(canViewSummaries)} onClick={() => selectWorkspace(project.organization_id, project.id)}>View history</Link> : <span className="muted">—</span>}</td>
+          </>;
         }}
         afterDirectory={(startDates.error || Object.values(startDates.dates).some(date => date.status === "missing")) && <p role="status" className="info-note">Some first-payment dates could not be verified. <Button variant="secondary" onClick={startDates.retry}>Retry dates</Button></p>}
       />

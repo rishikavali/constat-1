@@ -27,7 +27,7 @@ export function MySitesDirectory({ sites, currentSiteId, isAdmin, dateLabel, sub
   onAddSite?: () => void;
   addSiteDisabled?: boolean;
   onSelectSite: (site: SiteDirectoryRow) => void;
-  renderManagement: (site: SiteDirectoryRow) => ReactNode;
+  renderManagement: (site: SiteDirectoryRow, dateCell: ReactNode) => ReactNode;
   afterDirectory?: ReactNode;
 }) {
   const [tab, setTab] = useState<SiteDirectoryTab>(() =>
@@ -75,15 +75,20 @@ export function MySitesDirectory({ sites, currentSiteId, isAdmin, dateLabel, sub
     </div>
     <div className="tab-motion-body" id="my-sites-results" role="tabpanel" aria-labelledby={`my-sites-tab-${tab}`}>
       {matchingSites.length ? <div className="site-directory"><table className="workspace-table">
-        <thead><tr><th>Site</th><th>Location</th><th>{dateLabel}</th>
-          <th scope="col" className="site-status-heading">Status</th><th scope="col" className="site-actions-heading">Actions</th></tr></thead>
+        <thead><tr>
+          <th scope="col">Site</th>
+          <th scope="col" className="site-status-heading">Access</th>
+          <th scope="col" className="site-date-heading">{dateLabel}</th>
+          <th scope="col" className="site-actions-heading">Actions</th>
+        </tr></thead>
         <tbody>{visibleSites.map((site) => <tr key={site.id}>
           <td className="site-project-cell"><div className="site-project-name"><strong>{site.name}</strong>{currentSiteId === site.id && <span className="site-current-label">Current site</span>}</div>
+            <div className="site-location">{site.location}</div>
             {isAdmin && site.status.toLowerCase() === "completed" && <Link href="/dashboard" onClick={() => onSelectSite(site)}>View history</Link>}
           </td>
-          <td className="site-location-cell">{site.location}</td>
-          <td className="site-date-cell" data-table-column="date"><span className="mobile-site-date-label">{dateLabel}</span>{site.startDate}</td>
-          {renderManagement(site)}
+          {renderManagement(site, <td className="site-date-cell" data-table-column="date">
+            <span className="mobile-site-date-label">{dateLabel}</span>{site.startDate}
+          </td>)}
         </tr>)}</tbody>
       </table></div> : <div className="my-sites-empty" role="status">
         <strong>{search.trim() ? "No sites match your search." : tab === "completed" ? "No completed sites." : isAdmin ? "No ongoing sites." : "No ongoing construction sites assigned yet."}</strong>

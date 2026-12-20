@@ -184,6 +184,14 @@ test("Add Site stays locked until settlement, refreshes payment, and renews only
   await page.getByRole("button", { name: "Retry dates" }).click();
   await expect(panel).toContainText(displayDate(paidOn));
   await expect(page.getByRole("button", { name: "Retry dates" })).toHaveCount(0);
+  const desktop = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(panel.getByText("Active", { exact: true })).toBeVisible();
+  await expect(panel.getByText("First payment date", { exact: true })).toBeVisible();
+  await expect(panel.locator(".site-date-cell")).toContainText(displayDate(paidOn));
+  await expect(panel.getByRole("button", { name: "Site setup" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: /Manage site/ })).toBeVisible();
+  await page.setViewportSize(desktop);
   await page.goto("/dashboard");
   await expect(page.getByRole("heading", { name: "Site standing" })).toBeVisible();
   await page.goto("/my-sites");

@@ -1183,7 +1183,7 @@ body:has(.tracking-shell) .modal .record-form > .work-item-actions {
 .app-shell .my-sites-tab-toolbar.access-tabs {
   display: flex;
   flex-wrap: nowrap;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 14px;
   margin: 0 0 12px;
@@ -1192,7 +1192,7 @@ body:has(.tracking-shell) .modal .record-form > .work-item-actions {
 .app-shell .my-sites-tabs button {
   position: relative;
   z-index: 1;
-  min-height: 42px;
+  min-height: 50px;
   padding: 8px 12px;
   border: 0;
   border-radius: 0;
@@ -2582,7 +2582,7 @@ body:has(.tracking-shell) .daily-batch-modal .record-form > .form-actions { posi
 .daily-report-workforce-link:is(:hover, :focus-visible) { background: var(--surface-hover); text-decoration: none; }
 .daily-report-workforce-link:focus-visible { outline-offset: -2px; }
 .daily-report-workforce-value { display: flex; flex: none; align-items: center; gap: 4px; }
-.my-sites-search > .search-input { width: 100%; }
+.my-sites-search > .search-input { width: 100%; min-width: 0; max-width: none; }
 
 @media (max-width: 700px) {
   .register-toolbar .register-compress-secondary { min-width: 34px; padding-inline: 8px; }

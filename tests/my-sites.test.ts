@@ -124,19 +124,20 @@ beforeEach(() => {
 });
 
 describe("consolidated My Sites", () => {
-  it("uses site name and location without showing the legacy site label", () => {
+  it("groups the location with its site and keeps access, dates and actions in order", () => {
+    const headings = (markup: string) => Array.from(
+      markup.split("</thead>")[0].matchAll(/<th\b[^>]*>([^<]+)<\/th>/g), match => match[1],
+    );
     const html = render();
-    expect(html).toContain("<th>Site</th>");
-    expect(html).toContain("<th>First payment date</th>");
-    expect(html).toContain("Test location");
+    expect(headings(html)).toEqual(["Site", "Access", "First payment date", "Actions"]);
+    expect(html).toContain('<div class="site-location">Test location</div>');
     expect(html).not.toMatch(/Location selected|Location other|Location finished/);
     for (const role of ["Super Admin", "Employee"]) {
       store.mode = "demo";
       store.role = role;
       const demo = render();
-      expect(demo).toContain("<th>Site</th>");
-      expect(demo).toContain("<th>Reporting start date</th>");
-      expect(demo).toContain("<th>Location</th>");
+      expect(headings(demo)).toEqual(["Site", "Access", "Reporting start date", "Actions"]);
+      expect(demo).toContain(`<div class="site-location">${store.db.projects[0].location}</div>`);
       expect(demo).not.toContain("Block A · Hyderabad");
       expect(demo).not.toContain("Another site");
       expect(demo).not.toContain("<th>Company</th>");
@@ -172,6 +173,7 @@ describe("consolidated My Sites", () => {
       expect(row).toContain("Manage subscription");
       expect(row).toContain("Complete site");
       expect(row).toContain("Edit site");
+      expect(row).toContain("View checklist"); // Fallback while tracking access is unresolved.
       expect(html.match(new RegExp(`<strong>Site ${id}</strong>`, "g"))).toHaveLength(1);
       expect(html).not.toContain(`<h3>Site ${id}</h3>`);
     }
@@ -264,7 +266,7 @@ describe("consolidated My Sites", () => {
     expect(html).toContain("Add Site");
     expect(html).toContain("Manage site");
     expect(html).toContain("Site setup");
-    expect(html).toContain("View checklist");
+    expect(html).not.toContain("View checklist");
     expect(html).toContain("Edit site");
     expect(html).toContain("Complete site");
     expect(html).toContain("Current site");
