@@ -17,7 +17,6 @@ import { visibleWorkItems } from "@/lib/work-item-selection";
 import { workEntryUnit, workItemPricedTotalsForRange, workItemRatesForSite, workItemUnit, WORK_QUANTITY, WORK_QUANTITY_NONNEGATIVE_MESSAGE, WORK_REMARKS, WORK_REMOVED } from "@/lib/work-sheet";
 import { dashboardReportHref, reportLinkedDate } from "@/lib/daily-report-navigation";
 import { RecordViewActions } from "./record-view-actions";
-import { SmartSelect } from "./smart-select";
 import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
 import { RegisterHeader, RegisterToolbar } from "./overview-header";
 import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
@@ -40,14 +39,12 @@ export function WorkSheetPage({ projectId, onOpenHistory }: { projectId: string;
   const request = useReportEntryLink(projectId);
   const [batch, setBatch] = useState(false);
   const { search, setSearch, detailId, openDetail, closeDetail, scope } = useRegisterNavigation(projectId);
-  const [chooser, setChooser] = useState(false);
-  const [chosenId, setChosenId] = useState("");
+  const [entryForm, setEntryForm] = useState<{ projectId: string; record?: CustomTrackingEntry } | null>(null);
   const [activeTab, setActiveTab] = useState<"entries" | "items">(() =>
     params.get("tab") === "items" ? "items" : "entries");
   const [itemSearch, setItemSearch] = useState("");
   const [itemEditor, setItemEditor] = useState<{ projectId: string; itemId?: string } | null>(null);
   const tabId = useId();
-  const [editing, setEditing] = useState<{ definition: CustomTrackingDefinition; record?: CustomTrackingEntry } | null>(null);
   const config = defaultMetricConfiguration(db, projectId, "work-log");
   const viewMetricIds = trackingViewMetricIds ?? trackingMetricIds;
   const items = visibleWorkItems(db, projectId, viewMetricIds);
@@ -64,6 +61,9 @@ export function WorkSheetPage({ projectId, onOpenHistory }: { projectId: string;
   const canRecord = (definition: CustomTrackingDefinition) => !readOnly && canWrite(role, "customTrackingEntries") &&
     (trackingMetricIds === null || trackingMetricIds.includes(`custom:${definition.id}`));
   const available = items.filter(item => (!itemId || item.definition.id === itemId) && canRecord(item.definition));
+  const entryItems = entryForm?.record
+    ? items.filter(item => item.definition.id === entryForm.record?.definitionId && canRecord(item.definition))
+    : available;
   const byId = new Map(items.map(item => [item.definition.id, item]));
   const allRows = db.customTrackingEntries.flatMap(record => {
     const item = byId.get(record.definitionId);
@@ -77,14 +77,7 @@ export function WorkSheetPage({ projectId, onOpenHistory }: { projectId: string;
     .toSorted((a, b) => b.record.date.localeCompare(a.record.date) || b.record.createdAt.localeCompare(a.record.createdAt) || a.id.localeCompare(b.id));
   const view = allRows.find(row => row.id === detailId && (!period.minimumDate || row.record.date >= period.minimumDate));
   const filters = `${itemId}:${from}:${to}:${search}`;
-  const openChooser = () => {
-    if (available.length === 1) {
-      setEditing({ definition: available[0].definition });
-      return;
-    }
-    setChosenId("");
-    setChooser(true);
-  };
+  const openEntry = () => setEntryForm({ projectId });
   const rateRequested = canConfigure && params.get("rate") === "1" && selectedItem;
   const editor = itemEditor?.projectId === projectId ? itemEditor : null;
   const editDefinition = editor?.itemId ? byId.get(editor.itemId)?.definition : rateRequested ? rateRequested.definition : undefined;
@@ -121,7 +114,7 @@ export function WorkSheetPage({ projectId, onOpenHistory }: { projectId: string;
       secondaryActions={!showItems && available.length > 0 && <Button variant="secondary" className="register-compress-secondary" aria-label="Daily batch" onClick={() => setBatch(true)}><ListChecks size={15} aria-hidden="true" /><span>Daily batch</span></Button>}
       action={showItems
         ? canConfigure && <Button onClick={() => setItemEditor({ projectId })}><Plus size={16} />Add work item</Button>
-        : available.length > 0 && <Button onClick={openChooser}><Plus size={16} />Add entry</Button>} />
+        : available.length > 0 && <Button onClick={openEntry}><Plus size={16} />Add entry</Button>} />
     <div role={isAdmin ? "tabpanel" : undefined} id={isAdmin ? `${tabId}-entries-panel` : undefined}
       aria-labelledby={isAdmin ? `${tabId}-entries-tab` : undefined} hidden={showItems}>
     {itemId && <div className="metric-record-toolbar work-sheet-filter">
@@ -143,7 +136,7 @@ export function WorkSheetPage({ projectId, onOpenHistory }: { projectId: string;
         periodCount: periodRows.length, history: { scope, filters },
         onClear: () => { setSearch(""); dropFilters("item", "rate", "unit"); }, onChangePeriod: openReportingPeriodSelector }}
       rowView={{ label: ({ item, record }) => `View ${item.label} on ${displayDate(record.date)}`, open: row => openDetail(row.id) }}
-      action={available.length > 0 && <Button variant="secondary" onClick={openChooser}>Add entry</Button>}
+      action={available.length > 0 && <Button variant="secondary" onClick={openEntry}>Add entry</Button>}
       columns={[
         { title: "Sl. No.", render: (_row, index) => index + 1 },
         { title: "Date", render: ({ record }) => displayDate(record.date) },
@@ -173,28 +166,13 @@ export function WorkSheetPage({ projectId, onOpenHistory }: { projectId: string;
     </div>}
     {(batch || request.date) && available.length > 0 && <WorkSheetBatch items={available.map(item => item.definition)}
       initialDate={request.date ?? linkedDate ?? undefined} onClose={() => { setBatch(false); request.dismiss(); }} />}
-    {chooser && <Modal open title="Choose a work item to record" onClose={() => setChooser(false)}>
-      {available.length > 0 ? <Field label="Work item" required>
-        <SmartSelect value={chosenId} onChange={event => setChosenId(event.target.value)}>
-          <option value="">Select work item</option>
-          {available.map(item => <option value={item.definition.id} key={item.definition.id}>{item.label}</option>)}
-        </SmartSelect>
-      </Field> : <p className="hint">No work items yet.</p>}
-      <div className="form-actions record-view-actions">
-        <Button variant="secondary" onClick={() => setChooser(false)}>Cancel</Button>
-        {available.length > 0 && <Button disabled={!chosenId} onClick={() => {
-          const item = available.find(option => option.definition.id === chosenId);
-          if (!item) return;
-          setEditing({ definition: item.definition });
-          setChooser(false);
-        }}>Continue</Button>}</div>
-    </Modal>}
     {canConfigure && (editor && !editor.itemId || editDefinition) && <WorkItemForm key={`${projectId}:${editDefinition?.id ?? "new"}`}
       projectId={projectId} definition={editDefinition} requestedUnit={rateRequested ? params.get("unit") ?? "" : ""}
       onClose={closeItemEditor} onRemoved={() => { closeItemEditor(); if (itemId === editDefinition?.id) dropFilters("item"); }} />}
     {view && <WorkEntryDetails record={view.record} definition={view.item.definition} canEdit={canRecord(view.item.definition)}
-      onClose={closeDetail} onEdit={() => { setEditing({ definition: view.item.definition, record: view.record }); closeDetail(); }} />}
-    {editing && <WorkItemEntryForm definition={editing.definition} entry={editing.record} onClose={() => setEditing(null)} />}
+      onClose={closeDetail} onEdit={() => { setEntryForm({ projectId, record: view.record }); closeDetail(); }} />}
+    {entryForm?.projectId === projectId && entryItems.length > 0 &&
+      <WorkItemEntryForm items={entryItems} entry={entryForm.record} onClose={() => setEntryForm(null)} />}
   </div>;
 }
 
@@ -244,7 +222,9 @@ function WorkItemLegacyRedirectContent({ definition }: { definition: CustomTrack
   return <p role="status">Opening Work Sheet…</p>;
 }
 
-function WorkItemEntryForm({ definition, entry, onClose }: { definition: CustomTrackingDefinition; entry?: CustomTrackingEntry; onClose: () => void }) {
+function WorkItemEntryForm({ items, entry, onClose }: {
+  items: ReturnType<typeof visibleWorkItems>; entry?: CustomTrackingEntry; onClose: () => void;
+}) {
   const { saveOperationalRecord } = useStore();
   const window = useEntryWindow(entry);
   const [id] = useState(() => entry?.id ?? newId());
@@ -253,6 +233,13 @@ function WorkItemEntryForm({ definition, entry, onClose }: { definition: CustomT
     return { date: entry?.date ?? businessDay(), quantity: values[WORK_QUANTITY] ?? "", remarks: values[WORK_REMARKS] ?? "" };
   });
   const [date, setDate] = useState(initial.date);
+  const [search, setSearch] = useState("");
+  const [selectedId, setSelectedId] = useState(entry?.definitionId ?? (items.length === 1 ? items[0].definition.id : ""));
+  const term = search.trim().toLowerCase();
+  const matches = items.filter(item => item.label.toLowerCase().includes(term));
+  const definition = items.find(item => item.definition.id === selectedId)?.definition;
+  const selectedVisible = matches.some(item => item.definition.id === selectedId);
+  const list = useRef<HTMLDivElement>(null);
   const [quantity, setQuantity] = useState(initial.quantity);
   const [remarks, setRemarks] = useState(initial.remarks);
   const [quantityRequired, setQuantityRequired] = useState(false);
@@ -260,14 +247,33 @@ function WorkItemEntryForm({ definition, entry, onClose }: { definition: CustomT
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
-  const unit = (entry?.definition ?? definition).parameters?.find(field => field.id === WORK_QUANTITY)?.unit ?? "";
-  const quantityError = quantity.trim() && Number.isFinite(Number(quantity)) && Number(quantity) < 0
-    ? WORK_QUANTITY_NONNEGATIVE_MESSAGE : "";
+  const unit = entry?.definition ? workEntryUnit(entry) : definition ? workItemUnit(definition) : "";
+  const missingQuantity = quantity.trim() === "" || !Number.isFinite(Number(quantity));
+  const quantityError = !missingQuantity && Number(quantity) < 0 ? WORK_QUANTITY_NONNEGATIVE_MESSAGE : "";
+  const invalidNewEntry = !entry && (!selectedVisible || !date || window.isDateLocked(date) || missingQuantity || !!quantityError);
+  function chooseItem(next: CustomTrackingDefinition) {
+    if (definition && unit !== workItemUnit(next)) {
+      setQuantity("");
+      setQuantityRequired(false);
+    }
+    setSelectedId(next.id);
+  }
+  function handlePickerKey(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (event.nativeEvent.isComposing || !(event.target instanceof HTMLInputElement)) return;
+    if (event.target.type === "search" && (event.key === "ArrowDown" || event.key === "Enter")) {
+      event.preventDefault();
+      const first = list.current?.querySelector<HTMLInputElement>("input");
+      first?.focus();
+      if (event.key === "Enter" && matches.length === 1) first?.click();
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      event.target.click();
+    }
+  }
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitting.current) return;
+    if (submitting.current || !definition || invalidNewEntry) return;
     setError("");
-    const missingQuantity = quantity.trim() === "" || !Number.isFinite(Number(quantity));
     setQuantityRequired(missingQuantity);
     if (missingQuantity || quantityError) {
       focusInvalidField(event.currentTarget);
@@ -285,19 +291,42 @@ function WorkItemEntryForm({ definition, entry, onClose }: { definition: CustomT
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not save the entry."); }
     finally { submitting.current = false; setBusy(false); }
   }
-  return <Modal open title={entry ? `Edit ${definition.name} entry` : `Add ${definition.name} entry`} description="Record the quantity executed on one date." onClose={onClose}
+  return <Modal open title={entry && definition ? `Edit ${definition.name} entry` : "Add work entry"}
+    className={entry ? undefined : "custom-record-entry-modal work-sheet-entry-dialog"}
+    description={entry ? "Record the quantity executed on one date." : null} onClose={onClose}
     onBeforeClose={() => !submitting.current} hasUnsavedChanges={changed}>
-    <form className="record-form" onSubmit={submit}><EntryWindowNotice record={entry} date={date} />
-      <fieldset disabled={busy || window.locked} className="metric-form-fields">
-        <Field label="Date" required><DateInput required {...window.dateProps} value={date} onChange={setDate} /></Field>
-        <Field label={`Quantity executed${unit ? ` (${unit})` : ""}`} required error={quantityError || (quantityRequired ? "Enter a valid quantity." : undefined)}>
-          <input type="number" step="any" required value={quantity} onChange={e => {
-            setQuantity(e.target.value);
-            setQuantityRequired(false);
-          }} /></Field>
-        <Field label="Remarks"><textarea rows={3} maxLength={2000} value={remarks} onChange={e => setRemarks(e.target.value)} /></Field>
-      </fieldset>{error && <p className="form-error" role="alert">{error}</p>}
-      <div className="form-actions"><ModalDismiss><Button type="button" variant="secondary" disabled={busy}>Cancel</Button></ModalDismiss><Button type="submit" disabled={busy || window.locked}>{busy ? "Saving…" : "Save entry"}</Button></div>
+    <form className="record-form" onSubmit={submit}>
+      <div className={entry ? undefined : "custom-record-entry-fields"}>
+        <EntryWindowNotice record={entry} date={date} />
+        <fieldset disabled={busy || window.locked} className="metric-form-fields">
+          <Field label="Date" required><DateInput required {...window.dateProps} value={date} onChange={setDate} /></Field>
+          {!entry && <div className="field work-entry-picker" onKeyDown={handlePickerKey}>
+            <span>Work item <b>*</b></span>
+            <SearchInput type="search" ariaLabel="Search work items" placeholder="Search work items…" value={search} onChange={setSearch} />
+            <div ref={list} role="radiogroup" aria-label="Work item" aria-required="true" className="work-entry-options"
+              style={{ "--work-entry-rows": Math.min(items.length, 4) } as React.CSSProperties}>
+              {matches.map(item => <label key={item.definition.id}>
+                <input type="radio" name="work-item" required value={item.definition.id}
+                  checked={selectedId === item.definition.id} onChange={() => chooseItem(item.definition)} />
+                <span>{item.label}</span>
+                <span className="work-entry-unit">{workItemUnit(item.definition)}</span>
+              </label>)}
+              {!matches.length && <p className="hint" role="status">No matching work items</p>}
+            </div>
+          </div>}
+          <Field label={`Quantity executed${unit ? ` (${unit})` : ""}`} required error={quantityError || (quantityRequired ? "Enter a valid quantity." : undefined)}>
+            <input type="number" step="any" inputMode="decimal" required value={quantity} onChange={e => {
+              setQuantity(e.target.value);
+              setQuantityRequired(false);
+            }} /></Field>
+          <Field label="Remarks"><textarea rows={3} maxLength={2000} value={remarks} onChange={e => setRemarks(e.target.value)} /></Field>
+        </fieldset>
+        {error && <p className="form-error" role="alert">{error}</p>}
+      </div>
+      <div className="form-actions">
+        <ModalDismiss><Button type="button" variant="secondary" disabled={busy}>Cancel</Button></ModalDismiss>
+        <Button type="submit" disabled={busy || window.locked || invalidNewEntry}>{busy ? "Saving…" : "Save entry"}</Button>
+      </div>
     </form>
   </Modal>;
 }

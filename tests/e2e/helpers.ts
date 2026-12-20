@@ -43,15 +43,11 @@ export async function setReportingPreset(page: Page, preset: "Today" | "7 days" 
 
 export async function openWorkEntry(page: Page, item: string) {
   await page.getByRole("button", { name: "Add entry", exact: true }).first().click();
-  const form = page.getByRole("dialog", { name: `Add ${item} entry`, exact: true });
-  const chooser = page.getByRole("dialog", { name: "Choose a work item to record" });
-  await expect(form.or(chooser)).toBeVisible();
-  if (await chooser.isVisible()) {
-    await chooser.getByRole("combobox", { name: /Work item/ }).click();
-    await chooser.getByRole("listbox", { name: /Work item/ }).getByRole("option", { name: item, exact: true }).click();
-    await chooser.getByRole("button", { name: "Continue", exact: true }).click();
-  }
-  await expect(form).toBeVisible();
+  const form = page.getByRole("dialog", { name: "Add work entry", exact: true });
+  const choice = form.getByRole("radiogroup", { name: "Work item" }).locator("label")
+    .filter({ has: page.getByText(item, { exact: true }) });
+  await choice.click();
+  await expect(choice.getByRole("radio")).toBeChecked();
   return form;
 }
 

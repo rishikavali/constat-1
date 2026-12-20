@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { businessDay } from "../../src/lib/entry-edit-window";
 import { displayDate, shiftDay } from "../../src/lib/format";
-import { setReportingPreset } from "./helpers";
+import { openWorkEntry, setReportingPreset } from "./helpers";
 
 async function demo(page: Page, width = 1440, role = "Super Admin") {
   await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
@@ -231,15 +231,12 @@ test("mobile Work Sheet adds and edits an item directly while preserving recorde
   await add.getByRole("button", { name: "Add work item" }).click();
   await expect(add).toBeHidden();
   await entriesTab.click();
-  await page.getByRole("button", { name: "Add entry", exact: true }).first().click();
-  const chooser = page.getByRole("dialog", { name: "Choose a work item to record" });
-  await chooser.getByLabel("Work item").selectOption({ label: "QA piling" });
-  await chooser.getByRole("button", { name: "Continue" }).click();
-  const entry = page.getByRole("dialog", { name: "Add QA piling entry" });
+  const entry = await openWorkEntry(page, "QA piling");
   const quantity = entry.getByRole("spinbutton", { name: /Quantity executed/ });
   const save = entry.getByRole("button", { name: "Save entry" });
   await quantity.fill("-1");
-  await save.click();
+  await expect(save).toBeDisabled();
+  await quantity.press("Enter");
   await expect(quantity).toBeFocused();
   await expect(quantity).toHaveAccessibleDescription(/quantity.*(?:negative|zero|0)/i);
   await quantity.fill("3.5");

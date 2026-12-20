@@ -19,7 +19,8 @@ test("work-item Add and Edit reject negatives but save zero and positive decimal
   const addQuantity = add.getByRole("spinbutton", { name: /Quantity executed/ });
   await addQuantity.fill("-6");
   await expect(add.getByText("Quantity executed must be 0 or greater")).toBeVisible();
-  await add.getByRole("button", { name: "Save entry" }).click();
+  await expect(add.getByRole("button", { name: "Save entry" })).toBeDisabled();
+  await addQuantity.press("Enter");
   await expect(add).toBeVisible();
   await expect(add.getByText("Quantity executed must be 0 or greater")).toBeVisible();
   await addQuantity.fill("0");

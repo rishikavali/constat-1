@@ -1,10 +1,114 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
-import { shiftDay, today } from "../../src/lib/format";
-import { setReportingPreset } from "./helpers";
+import { displayDate, shiftDay, today } from "../../src/lib/format";
+import { WORK_QUANTITY, WORK_REMARKS } from "../../src/lib/work-sheet";
+import { addWorkItem, setReportingPreset } from "./helpers";
 import { createLocalOwnerFixture } from "./local-owner-fixture";
 
 test.use({ reducedMotion: "reduce" });
+
+for (const width of [1440, 390]) {
+  test.describe(`Work Sheet entry at ${width}px`, () => {
+    test.use({ viewport: { width, height: width === 390 ? 844 : 900 }, hasTouch: width === 390 });
+
+    test("searches, switches units and saves to the selected work item in one dialog", async ({ page }, info) => {
+      const { admin, siteId } = await createLocalOwnerFixture(page, "Work entry QA");
+      await page.goto("/work-log?period=All+time");
+      for (const [name, unit] of [["Steel", "tonnes"], ["EarthWork", "m³"], ["Concrete", "m³"], ["Piling", "numbers"], ["Shuttering", "m²"]])
+        await addWorkItem(page, name, unit);
+      await page.reload();
+      const add = page.locator(".register-toolbar").getByRole("button", { name: "Add entry", exact: true });
+      await add.click();
+      const form = page.getByRole("dialog", { name: "Add work entry", exact: true });
+      const date = form.getByRole("textbox", { name: /^Date/ });
+      const search = form.getByRole("searchbox", { name: "Search work items" });
+      const list = form.getByRole("radiogroup", { name: "Work item" });
+      const quantity = form.getByRole("spinbutton", { name: /Quantity executed/ });
+      const remarks = form.getByRole("textbox", { name: "Remarks" });
+      const save = form.getByRole("button", { name: "Save entry" });
+      await expect(form).toBeVisible();
+      await expect(page.getByRole("dialog")).toHaveCount(1);
+      await expect(date).toHaveValue(displayDate(today()));
+      await expect(list.getByRole("radio")).toHaveCount(5);
+      await expect(list.getByRole("radio").nth(3)).toBeInViewport({ ratio: 1 });
+      expect(await list.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
+      const fields = await Promise.all([date, search, list, quantity, remarks, save].map(field => field.boundingBox()));
+      for (let i = 1; i < fields.length; i++) expect(fields[i]!.y).toBeGreaterThan(fields[i - 1]!.y);
+      expect(await form.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await expect(save).toBeDisabled();
+      await form.screenshot({ path: info.outputPath("work-entry.png") });
+
+      const earlier = shiftDay(today(), -1);
+      await form.getByLabel("Choose date", { exact: true }).fill(earlier);
+      await search.fill("steEL");
+      await expect(list.getByRole("radio")).toHaveCount(1);
+      expect((await list.boundingBox())!.height).toBe(fields[2]!.height);
+      const steel = list.getByRole("radio", { name: "Steel tonnes" });
+      if (width === 390) await list.getByText("Steel", { exact: true }).tap();
+      else await steel.click();
+      await expect(steel).toBeChecked();
+      await expect(quantity).toHaveAccessibleName(/Quantity executed \(tonnes\)/);
+      await expect(save).toBeDisabled();
+      await quantity.fill("3.406");
+      await remarks.fill("Local progress");
+      await expect(save).toBeEnabled();
+      await date.fill("");
+      await expect(save).toBeDisabled();
+      await date.fill(earlier);
+      await search.fill("missing");
+      await expect(list.getByText("No matching work items")).toBeVisible();
+      await expect(save).toBeDisabled();
+      await search.fill("earth");
+      await search.press("ArrowDown");
+      const earth = list.getByRole("radio", { name: "EarthWork m³" });
+      await expect(earth).toBeFocused();
+      await earth.press("Space");
+      await expect(earth).toBeChecked();
+      await expect(quantity).toHaveAccessibleName(/Quantity executed \(m³\)/);
+      await expect(quantity).toHaveValue("");
+      await expect(date).toHaveValue(displayDate(earlier));
+      await expect(remarks).toHaveValue("Local progress");
+      await expect(save).toBeDisabled();
+      await quantity.fill("12.5");
+      await search.fill("concrete");
+      await search.press("Enter");
+      await expect(list.getByRole("radio", { name: "Concrete m³" })).toBeChecked();
+      await expect(quantity).toHaveValue("12.5");
+      await search.fill("");
+      await earth.check();
+      await expect(list.getByRole("radio", { checked: true })).toHaveCount(1);
+      await form.screenshot({ path: info.outputPath("work-entry-selected.png") });
+      if (width === 390) await page.setViewportSize({ width: 320, height: 540 });
+      await expect(form.getByRole("button", { name: "Cancel" })).toBeInViewport({ ratio: 1 });
+      await expect(save).toBeInViewport({ ratio: 1 });
+      await save.click();
+      await expect(form).toBeHidden();
+      await page.reload();
+      await expect(page.getByRole("row", { name: /EarthWork 12.5 m³/ })).toBeVisible();
+      await add.click();
+      await search.fill("Steel");
+      await search.press("Enter");
+      await expect(steel).toBeChecked();
+      await expect(remarks).toHaveValue("");
+      await quantity.fill("3.406");
+      await save.click();
+      await expect(form).toBeHidden();
+      await page.reload();
+      await expect(page.getByRole("row", { name: /Steel 3.406 tonnes/ })).toBeVisible();
+      const saved = await admin.from("custom_tracking_entries").select("record_date, definition_id, parameter_values").eq("project_id", siteId);
+      expect(saved.error).toBeNull();
+      const items = await admin.from("custom_tracking_definitions").select("id, name").eq("project_id", siteId);
+      expect(items.error).toBeNull();
+      expect(saved.data).toHaveLength(2);
+      for (const [name, day, amount, note] of [["EarthWork", earlier, "12.5", "Local progress"], ["Steel", today(), "3.406", ""]]) {
+        const id = items.data!.find(item => item.name === name)!.id;
+        expect(saved.data!.find(row => row.definition_id === id)).toMatchObject({
+          record_date: day, parameter_values: { [WORK_QUANTITY]: amount, [WORK_REMARKS]: note },
+        });
+      }
+    });
+  });
+}
 
 for (const width of [1440, 390]) {
   test(`Add and Edit work item share the compact layout at ${width}px`, async ({ page }, info) => {
@@ -112,7 +216,8 @@ test("the registered editor retains a failed draft, revalues entries, and preser
   await expect(add).toBeHidden();
   await entriesTab.click();
   await page.getByRole("button", { name: "Add entry", exact: true }).first().click();
-  const first = page.getByRole("dialog", { name: "Add QA excavation entry" });
+  const first = page.getByRole("dialog", { name: "Add work entry" });
+  await expect(first.getByRole("radio", { name: "QA excavation m³" })).toBeChecked();
   const earlier = shiftDay(today(), -1);
   await first.locator('input[type="date"]').fill(earlier);
   await first.getByRole("spinbutton", { name: /Quantity executed/ }).fill("100");
@@ -150,7 +255,8 @@ test("the registered editor retains a failed draft, revalues entries, and preser
   await expect(details.getByText("Keep this note", { exact: true })).toBeVisible();
   await details.getByRole("button", { name: "Close", exact: true }).first().click();
   await page.getByRole("button", { name: "Add entry", exact: true }).first().click();
-  const second = page.getByRole("dialog", { name: "Add QA earthwork entry" });
+  const second = page.getByRole("dialog", { name: "Add work entry" });
+  await expect(second.getByRole("radio", { name: "QA earthwork m³" })).toBeChecked();
   await second.getByRole("spinbutton", { name: /Quantity executed/ }).fill("4");
   await second.getByRole("button", { name: "Save entry", exact: true }).click();
   await expect(second).toBeHidden();
