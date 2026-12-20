@@ -37,7 +37,7 @@ import { RecordAttachment } from "./record-attachment";
 import { RecordViewActions } from "./record-view-actions";
 import { RegisterHeader, RegisterToolbar } from "./overview-header";
 import { MaterialRecordDetails } from "./material-record-details";
-import { BuiltInMaterialStock } from "./material-stock-summary";
+import { MaterialStockSummary } from "./material-stock-summary";
 import { defaultExtraParameters, materialMetricIds } from "@/lib/default-tracking";
 import { recordDefinition } from "@/lib/versioned-tracking";
 import { defaultTrackingValue } from "./tracking-display";
@@ -329,6 +329,7 @@ export function RecordsPage({
         dateControl={kind === "machines" || kind === "diesel" ? <DashboardStandingDateRange label={kind === "machines" ? "Machines" : "Diesel Log"} />
           : undefined}
       />
+      {materialType && !legacyOnly && <MaterialStockSummary projectId={projectId} metricId={materialMetricIds[materialType]} />}
       <RegisterToolbar
         search={<SearchInput value={search} onChange={setSearch}
           placeholder={kind === "diesel" || kind === "labour" ? "Search records…" : `Search ${title.toLowerCase()}…`} />}
@@ -385,7 +386,6 @@ export function RecordsPage({
           </Button> : undefined
         }
       />
-      {materialType && !legacyOnly && <BuiltInMaterialStock projectId={projectId} metricId={materialMetricIds[materialType]} />}
       {(editing || linkedLabourDate) && (
         <RecordForm
           defaults={

@@ -30,7 +30,7 @@ export function CustomMaterialRecordsPage({ definition }: { definition: CustomTr
   const [view, setView] = useState<CustomTrackingEntry | null>(null);
   const [search, setSearch] = useState("");
   const { from, to, minimumDate } = useReportingPeriod();
-  const key = `custom:${definition.id}`;
+  const key = `custom:${definition.id}` as const;
   const viewIds = trackingViewMetricIds ?? trackingMetricIds;
   const canView = viewIds === null || viewIds.includes(key);
   const writable = canView && !readOnly && definition.status === "Active" && canWrite(role, "customTrackingEntries") &&
@@ -42,9 +42,9 @@ export function CustomMaterialRecordsPage({ definition }: { definition: CustomTr
   const term = search.trim().toLowerCase();
   const entries = periodEntries.filter(row => !term || [row.date, displayDate(row.date), materialEntryUnit(row, definition),
     ...Object.values(entryParameterValues(row))].some(value => value.toLowerCase().includes(term)));
-  const stock = customMaterialStock(all, definition);
   return <>
     <RegisterHeader title={definition.name} description="Review receipts, consumption and current stock for this site." />
+    <MaterialStockSummary projectId={definition.projectId} metricId={key} />
     <RegisterToolbar search={<SearchInput value={search} onChange={setSearch} placeholder="Search material records…" />}
       action={writable && <Button onClick={() => setEditing("new")}>Add entry</Button>} />
     <Table key={`${definition.id}:${from}:${to}:${search}`} className="tracking-record-table material-record-table" rows={entries}
@@ -58,7 +58,6 @@ export function CustomMaterialRecordsPage({ definition }: { definition: CustomTr
         { title: "Unit", className: "work-unit", render: (row) => materialEntryUnit(row, definition) },
       ]}
     />
-    <MaterialStockSummary rows={stock} />
     {editing && <CustomMaterialEntryForm key={editing === "new" ? "new" : editing.id} definition={definition}
       entry={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
     {view && <Modal open title={`${view.definition?.name ?? definition.name} entry`} description="Saved material details."

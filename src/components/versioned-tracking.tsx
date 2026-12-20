@@ -51,7 +51,7 @@ import { reportLinkedDate } from "@/lib/daily-report-navigation";
 import { RecordAttachment } from "./record-attachment";
 import { DefaultTrackingFields } from "./default-tracking-fields";
 import { MaterialStockPreview } from "./material-stock-preview";
-import { BuiltInMaterialStock } from "./material-stock-summary";
+import { MaterialStockSummary } from "./material-stock-summary";
 import { CloudDomainGate } from "./cloud-domain";
 import { MaterialRecordDetails } from "./material-record-details";
 import { dieselMeterHistory, dieselMeterReadingLabel, explicitDieselMeterUnit, lowerMeterReadingWarning, meterUnitPhrase, previousDieselMeterReading } from "@/lib/diesel-meter";
@@ -146,6 +146,9 @@ export function VersionedTrackingPage({
   return (
     <div className={workforceRegister ? "workforce-register" : undefined}>
       <RegisterHeader title={config.name} description={config.description} dateControl={dated ? undefined : null} />
+      {isMaterialMetric(id) && <CloudDomainGate domains={["materials"]}>
+        <MaterialStockSummary projectId={projectId} metricId={id} />
+      </CloudDomainGate>}
       {id === "accounts" && <p className="hint">{dailyExpensesScope}</p>}
       <RegisterToolbar action={addAction} search={<SearchInput value={search} onChange={setSearch} placeholder="Search records…" />} />
       {machineIdFilter && <div className="machinery-register-filter">
@@ -217,9 +220,6 @@ export function VersionedTrackingPage({
           </ul>
         </details>
       )}
-      {isMaterialMetric(id) && <CloudDomainGate domains={["materials"]}>
-        <BuiltInMaterialStock projectId={projectId} metricId={id} />
-      </CloudDomainGate>}
       <details className="tracking-removed" open={reportDay && old.some(row => "date" in row && row.date === reportDay) ? true : undefined}>
         <summary>
           Original workflow and historical records ({old.length})

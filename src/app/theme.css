@@ -1644,10 +1644,6 @@ body:has(.tracking-shell) .modal .record-form > .work-item-actions {
   .compact-entry-form .material-entry-notes-field textarea { min-height: 60px; }
 }
 .compact-versioned-heading { margin: 0 0 9px; font-size: 14px; font-weight: 650; }
-.tracking-shell .compact-versioned-stock { margin-bottom: 14px; padding: 12px 15px; }
-.tracking-shell .compact-versioned-stock h2 { margin: 0 0 6px; font-size: 13px; }
-.tracking-shell .compact-versioned-stock p { margin: 0; font-size: 11px; line-height: 1.5; }
-.tracking-shell .compact-versioned-stock .hint { margin-bottom: 6px; }
 .compact-versioned-values { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 12px; font-size: 11px; }
 .compact-versioned-values > div { min-width: 0; overflow-wrap: anywhere; }
 .tracking-shell .tracking-record-table .numeric-column { text-align: right; font-variant-numeric: tabular-nums; }

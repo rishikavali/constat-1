@@ -1,4 +1,5 @@
 import { login, setReportingPreset } from "./helpers";
+import { checkRegisterStock } from "./material-stock-checks";
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import type { AuthDatabase } from "../../src/lib/auth-models";
@@ -26,20 +27,16 @@ test("built-in material stock matches Inventory while the date filter changes on
     await page.goto(`/${material.toLowerCase().replaceAll(" ", "-")}?period=All+time`);
     await expect(page.getByRole("heading", { level: 1, name: material, exact: true })).toBeVisible();
     await expect(transactions).toHaveCount(2);
-    const summary = `${available} ${unit} available · ${received} received · ${consumed} consumed`;
+    const summary = [available, received, consumed].map(value => `${value} ${unit}`);
     await expect(stock).toContainText("All recorded dates");
-    await expect(stock).toContainText(summary);
+    await expect(stock.locator("dd")).toHaveText(summary);
+    if (material === "Steel" || material === "Coarse Aggregate") {
+      await checkRegisterStock(page, info, [material, received, consumed, available, unit]);
+    }
     await setReportingPreset(page, "Today");
     await expect(transactions).toHaveCount(1);
     await expect(transactions).toContainText("Consumed");
-    await expect(stock).toContainText(summary);
-    if (material === "Steel") {
-      for (const width of [1440, 390]) {
-        await page.setViewportSize({ width, height: 900 });
-        expect(await stock.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
-        await stock.screenshot({ path: info.outputPath(`available-stock-${width}.png`) });
-      }
-    }
+    await expect(stock.locator("dd")).toHaveText(summary);
   }
 });
 
@@ -55,7 +52,7 @@ test("built-in material stock follows the register view grant", async ({ page })
   });
   const stock = page.getByRole("region", { name: "Available stock" });
   await page.goto("/steel");
-  await expect(stock).toContainText("25 tonnes available");
+  await expect(stock.locator("dd")).toHaveText(["25 tonnes", "42 tonnes", "17 tonnes"]);
   await expect(page.getByRole("button", { name: "Add Steel Entry" })).toHaveCount(0);
   await page.goto("/cement");
   await expect(page.getByText("Tracking metric unavailable")).toBeVisible();
@@ -260,9 +257,11 @@ test("configured material history keeps units separate and hides receipt fields 
   await page.reload();
   await page.goto("/cement");
   await expect(page.locator(".register-stock-summary")).toHaveCount(1);
-  await expect(page.getByRole("heading", { name: "Stock by recorded unit" })).toBeVisible();
-  await expect(page.getByText(/bags available/)).toBeVisible();
-  await expect(page.getByText("10 kg available", { exact: false })).toBeVisible();
+  const stock = page.getByRole("region", { name: "Available stock" });
+  await expect(stock.getByText("All recorded dates")).toHaveCount(1);
+  await expect(stock.locator("dl")).toHaveCount(2);
+  await expect(stock.locator("dl").filter({ hasText: "bags" }).locator("dd")).toHaveText(["590 bags", "1,020 bags", "430 bags"]);
+  await expect(stock.locator("dl").filter({ hasText: "kg" }).locator("dd")).toHaveText(["10 kg", "10 kg", "0 kg"]);
   await expect(page.getByRole("button", { name: /^Date range:/ })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Configuration" })).toHaveCount(0);
   await expect(page.locator(".record-table-frame").first()).not.toContainText(/Version \d+/);

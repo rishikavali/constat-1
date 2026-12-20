@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { reportingDateTrigger, setReportingPreset } from "./helpers";
+import { checkRegisterStock } from "./material-stock-checks";
 import { createLocalOwnerFixture, seedLocalLegacyStartDate } from "./local-owner-fixture";
 
-test("Material Log starts empty and records two user-added materials with their own units", async ({ page }) => {
+test("Material Log starts empty and records two user-added materials with their own units", async ({ page }, info) => {
   const { admin, organizationId, ownerId, siteId } = await createLocalOwnerFixture(page, "Material Log QA", undefined, false);
   await page.goto("/materials");
   const filter = page.getByRole("combobox", { name: "Filter material" });
@@ -64,6 +65,11 @@ test("Material Log starts empty and records two user-added materials with their 
   await expect(inventory).toHaveCount(2);
   await expect(inventory.filter({ hasText: "25mm Steel" }).getByRole("cell").nth(3)).toHaveText("61");
   await expect(inventory.filter({ hasText: "Mortar mix" }).getByRole("cell").nth(3)).toHaveText("10.25");
+  const steel = await inventory.filter({ hasText: "25mm Steel" }).getByRole("cell").allInnerTexts();
+  await page.goto("/tracking-groups/Materials?period=All+time");
+  await page.getByRole("region", { name: "25mm Steel", exact: true }).getByRole("link", { name: "25mm Steel" }).click();
+  await checkRegisterStock(page, info, steel);
+  await page.setViewportSize({ width: 1440, height: 1000 });
 
   // Before a new site has a verified start date its setup must still be reachable.
   const other = await admin.from("projects").insert({
