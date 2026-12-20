@@ -9,7 +9,6 @@ for (const [width, height] of [[1440, 900], [390, 844], [320, 720]]) {
     await login(page);
     const section = page.locator("#site-standing");
     const header = section.locator(".dashboard-standing-header");
-    const site = header.getByText("Residential Tower — Hyderabad, Telangana", { exact: true });
     const workspace = page.locator(".topbar");
     const selectedSite = page.locator(".desktop-project-selector .smart-select-display:visible, .project-bar .smart-select-display:visible");
     const title = header.getByRole("heading", { name: "Site standing" });
@@ -19,13 +18,23 @@ for (const [width, height] of [[1440, 900], [390, 844], [320, 720]]) {
     const expenses = section.getByRole("link", { name: "Recorded daily expenses" });
     const inventory = section.getByRole("link", { name: "Material inventory" });
     await expect(header).toHaveCount(1);
-    await expect(site).toBeVisible();
-    await expect(selectedSite).toHaveText("Residential Tower — Hyderabad, Telangana");
+    const checkSite = async () => {
+      await expect(selectedSite).toHaveText("Residential Tower — Hyderabad, Telangana");
+      await expect(selectedSite).toBeInViewport({ ratio: 1 });
+      await expect(header).not.toContainText(/Residential Tower|Hyderabad|Telangana/);
+    };
+    const checkInline = async () => {
+      await expect(header).not.toHaveAttribute("data-docked");
+      await checkSite();
+      await expect(title).toBeVisible();
+      await expect(period).toBeVisible();
+    };
+    await checkInline();
     const toolbarBottom = await page.locator(".topbar, .project-bar").evaluateAll(bars =>
       Math.max(...bars.map(bar => bar.getBoundingClientRect().bottom)));
     const checkDock = async () => {
-      await expect(site).toBeHidden();
-      await expect(selectedSite).toBeInViewport({ ratio: 1 });
+      await expect(header).toHaveAttribute("data-docked");
+      await checkSite();
       await expect(title).toBeInViewport({ ratio: 1 });
       await expect(period).toBeInViewport({ ratio: 1 });
       const bar = (await workspace.boundingBox())!;
@@ -51,14 +60,14 @@ for (const [width, height] of [[1440, 900], [390, 844], [320, 720]]) {
     const seam = Math.ceil(initial.y - toolbarBottom);
     await page.screenshot({ path: info.outputPath(`dashboard-top-${width}.png`) });
     await scrollTo(seam - 8);
-    await expect(site).toBeVisible();
+    await checkInline();
     expect(Math.abs((await header.boundingBox())!.y - initial.y + seam - 8)).toBeLessThan(1);
     await scrollTo(seam);
     await checkDock();
     expect(Math.abs(await resultsTop() - initialResults)).toBeLessThan(1);
     await page.screenshot({ path: info.outputPath(`docked-${width}.png`) });
     await scrollTo(seam - 8);
-    await expect(site).toBeVisible();
+    await checkInline();
     expect(Math.abs(await resultsTop() - initialResults)).toBeLessThan(1);
     await scrollTo(seam + 100);
     await checkDock();
@@ -66,7 +75,7 @@ for (const [width, height] of [[1440, 900], [390, 844], [320, 720]]) {
     await expect(day).toHaveValue("2026-12-18");
     const dockedPeriod = (await period.boundingBox())!;
     await scrollTo(0);
-    await expect(site).toBeVisible();
+    await checkInline();
     const inlinePeriod = (await period.boundingBox())!;
     expect(Math.abs(inlinePeriod.x - dockedPeriod.x)).toBeLessThan(1);
     expect(Math.abs(inlinePeriod.x + inlinePeriod.width - card.x - card.width)).toBeLessThan(1);
@@ -94,7 +103,7 @@ for (const [width, height] of [[1440, 900], [390, 844], [320, 720]]) {
     await expect(day).toHaveValue("2026-12-18");
     await checkDock();
     await scrollTo(0);
-    await expect(site).toBeVisible();
+    await checkInline();
     expect(Math.abs((await header.boundingBox())!.y - initial.y)).toBeLessThan(1);
     await onSite.getByRole("button", { name: "Add diary note" }).click();
     const diary = page.getByRole("dialog", { name: "Add Work Diary" });
@@ -238,7 +247,7 @@ test("Dashboard keeps its date controls aligned and independent in both themes",
         const content = text.getBoundingClientRect();
         return content.left >= bounds.left - 1 && content.right <= bounds.right + 1;
       })).toBe(true);
-      const standingLayout = await dashboard.locator(".dashboard-standing-header").evaluate(header => {
+      const standingLayout = await dashboard.locator(".dashboard-standing-header .page-heading").evaluate(header => {
         const title = header.querySelector("h1")!.getBoundingClientRect();
         const filter = header.querySelector("button")!.getBoundingClientRect();
         return {

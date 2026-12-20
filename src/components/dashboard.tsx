@@ -72,8 +72,7 @@ function DashboardSections({ projectId }: { projectId: string }) {
       visibleTotalIds={dailyTotalIds} totalsReady={preference.ready} totalsError={preference.error}
       onRetry={preference.retry} registerActivity={registerActivity} />
     <DashboardStandingPeriodProvider key={`${mode}:${actorId}:${projectId}`} actorId={actorId} projectId={projectId} mode={mode} demoStartDate={demoStartDate}>
-      <DashboardOverview projectId={projectId} siteLabel={site ? `${site.name} — ${site.location}` : ""}
-        options={options} visibleTotalIds={standingTotalIds} />
+      <DashboardOverview projectId={projectId} options={options} visibleTotalIds={standingTotalIds} />
     </DashboardStandingPeriodProvider>
   </div>;
 }
@@ -112,9 +111,8 @@ function useStandingHeader() {
   return ref;
 }
 
-function DashboardOverview({ projectId, siteLabel, options, visibleTotalIds }: {
+function DashboardOverview({ projectId, options, visibleTotalIds }: {
   projectId: string;
-  siteLabel: string;
   options: DashboardTotalOption[];
   visibleTotalIds: Set<string>;
 }) {
@@ -123,10 +121,9 @@ function DashboardOverview({ projectId, siteLabel, options, visibleTotalIds }: {
   return (
     <div className="dashboard-overview" id="site-standing">
       <header ref={header} className="register-header dashboard-standing-header">
-        <PageHeading title="Site standing" hideIcon action={<>
-          <span className="dashboard-standing-site muted">{siteLabel}</span>
-          {reporting.ready && <div className="register-date-control"><DashboardStandingDateRange showAppliedDates /></div>}
-        </>} />
+        <PageHeading title="Site standing" hideIcon action={reporting.ready &&
+          <div className="register-date-control"><DashboardStandingDateRange showAppliedDates /></div>
+        } />
       </header>
       <ReportingPeriodGate><DashboardStandingResults projectId={projectId} options={options} visibleTotalIds={visibleTotalIds} /></ReportingPeriodGate>
     </div>

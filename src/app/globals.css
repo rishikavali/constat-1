@@ -2620,12 +2620,6 @@ button.daily-report-text-link { padding: 0; border: 0; background: none; }
   background: var(--background);
   border-color: var(--border);
 }
-/* Retain the site's grid space so docking never shifts the results below it. */
-.dashboard-standing-header[data-docked] .dashboard-standing-site { visibility: hidden; }
-.app-shell main .register-header.dashboard-standing-header > .page-heading {
-  grid-template-columns: auto minmax(0, 1fr) auto;
-}
-.dashboard-standing-site { min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
 .dashboard-standing-results :is(a, button, [tabindex]) { scroll-margin-block-start: calc(var(--dashboard-workspace-height) + 4rem); }
 .dashboard-standing-filter-trigger { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 38px; padding: 7px 11px; border: 1px solid transparent; border-radius: 10px; background: var(--surface-pale); color: var(--foreground); white-space: nowrap; font-size: 13px; font-weight: 600; cursor: pointer; }
 .dashboard-standing-filter-trigger > svg:first-child { color: var(--muted); }
@@ -2634,14 +2628,8 @@ button.daily-report-text-link { padding: 0; border: 0; background: none; }
 .dashboard-standing-filter-trigger > svg { flex: 0 0 auto; }
 @media (max-width: 700px) {
   .app-shell main .register-header.dashboard-standing-header > .page-heading {
-    grid-template-columns: minmax(0, 1fr) auto;
     gap: 4px 8px;
   }
-  .dashboard-standing-site { grid-area: 2 / 1 / auto / -1; font-size: 12px; }
-  .app-shell main .register-header.dashboard-standing-header:has(.dashboard-standing-dates) > .page-heading {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-  .dashboard-standing-header:has(.dashboard-standing-dates) .dashboard-standing-site { grid-area: auto; }
   .dashboard-standing-header.register-header .register-date-control:has(.dashboard-standing-dates) {
     grid-column: 1 / -1; justify-self: end; width: auto; max-width: 100%; margin-inline-start: 0;
   }

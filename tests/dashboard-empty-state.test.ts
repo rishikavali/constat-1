@@ -113,13 +113,15 @@ beforeEach(() => {
 });
 
 describe("dashboard record-aware empty states", () => {
-  it("identifies the selected site in the standing header even when project names match", () => {
+  it("keeps the site name and location out of Site standing when switching sites", () => {
     const first = store.db.projects[0];
     store.db.projects.push({ ...first, id: "second-site", location: "Veenavanka" });
-    const header = (id: string) => text(render(id).split('id="site-standing"')[1].split("</header>")[0]);
-    expect(header(site)).toContain(`${first.name} — ${first.location}`);
-    expect(header("second-site")).toContain(`${first.name} — Veenavanka`);
-    expect(header("second-site")).not.toContain(first.location);
+    standingSelection = null;
+    for (const id of [site, "second-site"]) {
+      const header = render(id).split('id="site-standing">')[1].split("</header>")[0];
+      expect(text(header)).toBe("Site standingAll time");
+      expect(header).toContain("Site standing date range: All time");
+    }
   });
 
   it("shows the daily panel before Site standing and defaults its range to the verified site start", () => {

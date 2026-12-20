@@ -28,7 +28,10 @@ for (const width of [1440, 390]) {
       await page.keyboard.press("Escape");
       await expect(options).toBeHidden();
       await account.click();
-      const profile = page.getByRole("dialog").getByRole("link", { name: "Profile" });
+      const menu = page.getByRole("dialog");
+      const profile = menu.getByRole("link", { name: "Profile" });
+      // A trial click retried during the opening animation can scroll the page to center the link.
+      await menu.evaluate(async el => { await Promise.all(el.getAnimations().map(animation => animation.finished)); });
       await expect(profile).toBeInViewport({ ratio: 1 });
       await profile.click({ trial: true });
       await page.keyboard.press("Escape");
@@ -37,7 +40,7 @@ for (const width of [1440, 390]) {
     };
 
     await checkWorkspace(await scrollDown());
-    await expect(page.locator(".dashboard-standing-site")).toBeHidden();
+    await expect(page.locator(".dashboard-standing-header")).not.toContainText(/Residential Tower|Hyderabad|Telangana/);
     for (const path of ["/daily-machinery-usage", "/diesel"]) {
       await page.goto(`${path}?period=All+time`);
       await expect(page.locator(".record-table-frame tbody tr").nth(8)).toBeVisible();
