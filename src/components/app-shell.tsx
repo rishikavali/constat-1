@@ -792,76 +792,78 @@ export function AppShell() {
         </div>
       </aside>
       <div className="main-shell" inert={mobileOpen && mobileViewport} aria-hidden={mobileOpen && mobileViewport}>
-        <header className="topbar">
-          <div className="topbar-leading">
-            <button
-              type="button"
-              className="icon-button sidebar-header-toggle"
-              aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-              title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-              aria-controls="workspace-sidebar"
-              aria-expanded={!sidebarCollapsed}
-              onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
-            >
-              {sidebarCollapsed ? (
-                <PanelLeftOpen size={18} aria-hidden="true" />
-              ) : (
-                <PanelLeftClose size={18} aria-hidden="true" />
-              )}
-            </button>
-            <button
-              ref={navigationToggle}
-              type="button"
-              className="icon-button mobile-menu"
-              aria-label={mobileOpen ? "Close navigation" : "Open navigation"}
-              title={mobileOpen ? "Close navigation" : "Open navigation"}
-              aria-controls="workspace-sidebar"
-              aria-expanded={mobileOpen}
-              onClick={() => setMobileOpen((open) => !open)}
-            >
-              <Menu size={21} />
-            </button>
-            <div className="breadcrumb">
-              <PublicBrand
-                href={home}
-                className="mobile-header-brand"
-                ariaLabel={canViewSummaries ? "ConStat dashboard" : "ConStat workspace home"}
-              />
-              <span className="desktop-breadcrumb">Workspace</span>
-              <ChevronRight className="desktop-breadcrumb" size={14} />
-              <strong className="desktop-breadcrumb" title={breadcrumbLabel}>
-                {breadcrumbLabel}
-              </strong>
-            </div>
-            {mode === "demo" && <span className="workspace-demo-label">Demo</span>}
-          </div>
-          <div className="topbar-right">
-            <div className="desktop-workspace-context">
-              <span className="desktop-company-name" title={companyName}>{companyName}</span>
-              <span className="header-context-divider" aria-hidden="true" />
-              <div className="desktop-project-selector">
-                <span className="desktop-project-value" aria-hidden="true">{projectLabel}</span>
-                {projectSelect()}
+        <div className="workspace-header">
+          <header className="topbar">
+            <div className="topbar-leading">
+              <button
+                type="button"
+                className="icon-button sidebar-header-toggle"
+                aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+                title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+                aria-controls="workspace-sidebar"
+                aria-expanded={!sidebarCollapsed}
+                onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
+              >
+                {sidebarCollapsed ? (
+                  <PanelLeftOpen size={18} aria-hidden="true" />
+                ) : (
+                  <PanelLeftClose size={18} aria-hidden="true" />
+                )}
+              </button>
+              <button
+                ref={navigationToggle}
+                type="button"
+                className="icon-button mobile-menu"
+                aria-label={mobileOpen ? "Close navigation" : "Open navigation"}
+                title={mobileOpen ? "Close navigation" : "Open navigation"}
+                aria-controls="workspace-sidebar"
+                aria-expanded={mobileOpen}
+                onClick={() => setMobileOpen((open) => !open)}
+              >
+                <Menu size={21} />
+              </button>
+              <div className="breadcrumb">
+                <PublicBrand
+                  href={home}
+                  className="mobile-header-brand"
+                  ariaLabel={canViewSummaries ? "ConStat dashboard" : "ConStat workspace home"}
+                />
+                <span className="desktop-breadcrumb">Workspace</span>
+                <ChevronRight className="desktop-breadcrumb" size={14} />
+                <strong className="desktop-breadcrumb" title={breadcrumbLabel}>
+                  {breadcrumbLabel}
+                </strong>
               </div>
-              <span className="header-context-divider" aria-hidden="true" />
+              {mode === "demo" && <span className="workspace-demo-label">Demo</span>}
             </div>
-            <SidebarUtilities companyId={companyId} demo={mode === "demo"} shortcut />
-            <AccountMenu />
+            <div className="topbar-right">
+              <div className="desktop-workspace-context">
+                <span className="desktop-company-name" title={companyName}>{companyName}</span>
+                <span className="header-context-divider" aria-hidden="true" />
+                <div className="desktop-project-selector">
+                  <span className="desktop-project-value" aria-hidden="true">{projectLabel}</span>
+                  {projectSelect()}
+                </div>
+                <span className="header-context-divider" aria-hidden="true" />
+              </div>
+              <SidebarUtilities companyId={companyId} demo={mode === "demo"} shortcut />
+              <AccountMenu />
+            </div>
+          </header>
+          <div className="project-bar">
+            <Building2 size={19} />
+            <div className="company-display">
+              <span>Company</span>
+              <strong>{companyName}</strong>
+            </div>
+            <span className="project-divider" />
+            <label className="project-selector">
+              <span>Current project</span>
+              <span className="mobile-project-control">
+                {projectSelect()}
+              </span>
+            </label>
           </div>
-        </header>
-        <div className="project-bar">
-          <Building2 size={19} />
-          <div className="company-display">
-            <span>Company</span>
-            <strong>{companyName}</strong>
-          </div>
-          <span className="project-divider" />
-          <label className="project-selector">
-            <span>Current project</span>
-            <span className="mobile-project-control">
-              {projectSelect()}
-            </span>
-          </label>
         </div>
         {/* Keep the site access check across pages in the same site. A site,
             identity, or role change still remounts the whole content tree. */}

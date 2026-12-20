@@ -508,6 +508,12 @@ textarea::placeholder {
   margin-left: var(--sidebar-space);
   min-width: 0;
 }
+.workspace-header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--background);
+}
 .topbar {
   height: 65px;
   border-bottom: 1px solid var(--border);
@@ -2597,13 +2603,6 @@ button.daily-report-text-link { padding: 0; border: 0; background: none; }
   .dashboard-daily-report--overview .daily-report-date-picker { padding-inline: 6px; min-height: 38px; }
   .dashboard-daily-report--overview .daily-report-today { min-width: 56px; }
   .dashboard-daily-report--overview .diary-photo-grid--compact { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-/* Limit the sticky workspace to Dashboard. On site shares the daily card. */
-.main-shell:has(#site-standing) > .topbar { position: sticky; top: 0; z-index: 5; }
-.main-shell:has(#site-standing) > .project-bar {
-  position: sticky;
-  top: var(--dashboard-topbar-height);
-  z-index: 4;
 }
 #site-standing { scroll-margin-block-start: var(--dashboard-workspace-height); }
 .dashboard-standing-header {

@@ -1,4 +1,58 @@
 import { expect, test } from "@playwright/test";
+import { login } from "./helpers";
+
+for (const width of [1440, 390]) {
+  test(`Workspace and its menus stay usable above scrolled registers and Dashboard at ${width}px`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 560 });
+    await login(page);
+    const topbar = page.locator(".topbar");
+    const site = page.getByRole("combobox", { name: "Current project" });
+    const company = page.locator(".desktop-company-name:visible, .project-bar .company-display strong:visible");
+    const account = page.getByRole("button", { name: "Open account menu" });
+    const scrollDown = () => page.evaluate(() => {
+      window.scrollTo(0, document.documentElement.scrollHeight);
+      return window.scrollY;
+    });
+    const checkWorkspace = async (scroll: number) => {
+      expect(scroll).toBeGreaterThan(100);
+      expect((await topbar.boundingBox())!.y).toBe(0);
+      for (const control of [company, site, account]) await expect(control).toBeInViewport({ ratio: 1 });
+      await site.click();
+      const options = page.getByRole("listbox", { name: "Current project" });
+      const selected = options.getByRole("option", { name: "Residential Tower — Hyderabad, Telangana" });
+      await expect(selected).toHaveAttribute("aria-selected", "true");
+      await expect(options).toBeInViewport({ ratio: 1 });
+      await expect(selected.locator("span")).toBeInViewport({ ratio: 1 });
+      await expect(selected.locator("svg")).toBeInViewport({ ratio: 1 });
+      await selected.click({ trial: true });
+      await page.keyboard.press("Escape");
+      await expect(options).toBeHidden();
+      await account.click();
+      const profile = page.getByRole("dialog").getByRole("link", { name: "Profile" });
+      await expect(profile).toBeInViewport({ ratio: 1 });
+      await profile.click({ trial: true });
+      await page.keyboard.press("Escape");
+      await expect(profile).toBeHidden();
+      expect(await page.evaluate(() => window.scrollY)).toBe(scroll);
+    };
+
+    await checkWorkspace(await scrollDown());
+    await expect(page.locator(".dashboard-standing-site")).toBeHidden();
+    for (const path of ["/daily-machinery-usage", "/diesel"]) {
+      await page.goto(`${path}?period=All+time`);
+      await expect(page.locator(".record-table-frame tbody tr").nth(8)).toBeVisible();
+      const moving = page.locator(".register-header h1, .register-toolbar, .record-table-frame thead");
+      const positions = () => moving.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top));
+      const before = await positions();
+      expect(before).toHaveLength(3);
+      const scroll = await scrollDown();
+      await checkWorkspace(scroll);
+      const after = await positions();
+      after.forEach((top, index) => expect(Math.abs(before[index] - top - scroll)).toBeLessThan(1));
+      await page.screenshot({ path: info.outputPath(`${path.slice(1)}-${width}.png`) });
+    }
+  });
+}
 
 test("workspace header keeps saved company and site labels readable across site switches", async ({ page }) => {
   await page.goto("/demo-login");

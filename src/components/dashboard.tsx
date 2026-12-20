@@ -81,10 +81,9 @@ function useStandingHeader() {
   const ref = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const header = ref.current;
-    const shell = header?.closest<HTMLElement>(".main-shell");
-    const topbar = shell?.querySelector<HTMLElement>(":scope > .topbar");
-    const projects = shell?.querySelector<HTMLElement>(":scope > .project-bar");
-    if (!header || !shell || !topbar || !projects) return;
+    const dashboard = header?.closest<HTMLElement>(".dashboard-page");
+    const workspace = dashboard?.closest(".main-shell")?.querySelector(".workspace-header");
+    if (!header || !dashboard || !workspace) return;
 
     // CSS handles sticky positioning. Only change the presentation at the seam.
     let offset = 0;
@@ -92,26 +91,22 @@ function useStandingHeader() {
       header.toggleAttribute("data-docked", header.getBoundingClientRect().top <= offset + 0.5);
     };
     const measure = () => {
-      const { width, height } = topbar.getBoundingClientRect();
-      // The selector moves to its own, potentially wrapping row on smaller screens.
-      offset = height + projects.getBoundingClientRect().height;
-      shell.style.setProperty("--dashboard-topbar-height", `${height}px`);
-      shell.style.setProperty("--dashboard-workspace-height", `${offset}px`);
-      shell.style.setProperty("--dashboard-workspace-width", `${width}px`);
+      const { width, height } = workspace.getBoundingClientRect();
+      offset = height;
+      dashboard.style.setProperty("--dashboard-workspace-height", `${height}px`);
+      dashboard.style.setProperty("--dashboard-workspace-width", `${width}px`);
       updateDock();
     };
     measure();
     const resize = new ResizeObserver(measure);
-    resize.observe(topbar);
-    resize.observe(projects);
-    resize.observe(header.closest(".dashboard-page")!);
+    resize.observe(workspace);
+    resize.observe(dashboard);
     window.addEventListener("scroll", updateDock, { passive: true });
     return () => {
       window.removeEventListener("scroll", updateDock);
       resize.disconnect();
-      shell.style.removeProperty("--dashboard-topbar-height");
-      shell.style.removeProperty("--dashboard-workspace-height");
-      shell.style.removeProperty("--dashboard-workspace-width");
+      dashboard.style.removeProperty("--dashboard-workspace-height");
+      dashboard.style.removeProperty("--dashboard-workspace-width");
     };
   }, []);
   return ref;

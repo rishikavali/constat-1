@@ -131,13 +131,15 @@ test("public pages stay Light while an explicit workspace Dark preference persis
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 });
 
-test("header toggles the sidebar in both themes and keeps the mobile drawer accessible", async ({ page }) => {
+test("header toggles the sidebar in both themes and keeps the mobile drawer accessible", async ({ page, browserName }) => {
   await page.goto("/demo-login");
   await page.getByRole("button", { name: "Explore as Super Admin" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
 
   const header = page.locator("header.topbar");
   const desktopToggle = header.locator(".sidebar-header-toggle");
+  // On macOS, WebKit includes buttons in keyboard navigation with Option-Tab.
+  const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
   const sidebar = page.locator("aside.sidebar");
   const footer = sidebar.locator(".sidebar-bottom");
   await expect(footer.locator(".sidebar-utility")).toHaveCount(3);
@@ -160,8 +162,8 @@ test("header toggles the sidebar in both themes and keeps the mobile drawer acce
     expect(toggleBox && breadcrumbBox && toggleBox.x + toggleBox.width <= breadcrumbBox.x).toBe(true);
     expect(toggleBox && breadcrumbBox && Math.abs(toggleBox.y + toggleBox.height / 2 - breadcrumbBox.y - breadcrumbBox.height / 2)).toBeLessThan(3);
     await desktopToggle.focus();
-    await page.keyboard.press("Tab");
-    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press(tab);
+    await page.keyboard.press(`Shift+${tab}`);
     await expect(desktopToggle).toBeFocused();
     await expect(desktopToggle).toHaveCSS("outline-style", "solid");
     await page.keyboard.press("Enter");

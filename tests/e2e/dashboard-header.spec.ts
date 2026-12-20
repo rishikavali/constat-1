@@ -104,7 +104,10 @@ for (const [width, height] of [[1440, 900], [390, 844], [320, 720]]) {
     await expect(period).toHaveText("14–16 Dec 2026");
     await page.goto("/on-site");
     await expect(onSite).toBeVisible();
-    await expect(workspace).toHaveCSS("position", "static");
+    await expect(header).toHaveCount(0);
+    await scrollTo(500);
+    await expect(workspace).toBeInViewport({ ratio: 1 });
+    await expect(selectedSite).toBeInViewport({ ratio: 1 });
   });
 }
 
