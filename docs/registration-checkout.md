@@ -68,3 +68,15 @@ Staging enables Test Mode only. No Live Mode setting is enabled by this change.
 The registration migration was applied once to `constat-staging`, version
 `20261010130639`. Its file uses the hosted migration version so later migration
 deployment does not attempt to create the schema again.
+
+## Staging signup guard
+
+Migration `20261220183000` from `ba21df9` is installed on `constat-staging`.
+The enabled `auth_users_require_registration_evidence` constraint runs after
+insert and is initially deferred. It reads the completed row by ID before
+checking registration evidence. The post-deployment dry run was empty.
+
+For a recovery check, use a disposable local checkout that failed before
+the migration. Resume with the same reserved user ID and payment. Two concurrent
+claims must produce one site, one charge and one entitlement. The staging
+reservation was checked read-only and left for its owner to resume.
