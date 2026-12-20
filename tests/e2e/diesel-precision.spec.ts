@@ -20,7 +20,7 @@ for (const configured of [false, true]) {
       const key = "constat.database.v1";
       const db: Database = JSON.parse(localStorage.getItem(key)!);
       const fill = db.diesel[0];
-      db.diesel = [{ ...fill, date: older, litres: 9.99 }];
+      db.diesel = [{ ...fill, date: older, litres: 9.996, costPerLitre: 100, amount: 999.60 }];
       for (const [index, litres] of ["64.000250", "56.000", smallest].entries()) {
         const id = `precision-${index}`;
         if (configured) {
@@ -37,9 +37,15 @@ for (const configured of [false, true]) {
       localStorage.setItem(key, JSON.stringify(db));
     }, { configured, date, older: shiftDay(date, -9), smallest, definition });
     await page.reload();
-    await setReportingPreset(page, "7 days");
     const summary = page.getByRole("region", { name: "Diesel filled", exact: true });
-    await expect(summary.locator(".summary-measure")).toHaveText(`${total} L`);
+    const cost = page.getByRole("region", { name: "Diesel cost", exact: true });
+    await setReportingPreset(page, "All time");
+    await expect(summary.locator(".summary-measure")).toHaveText("130.00 L");
+    await expect(cost.locator(".summary-measure")).toHaveText("₹13,000");
+    await setReportingPreset(page, "7 days");
+    await expect(summary.locator(".summary-measure")).toHaveText("120.00 L");
+    await expect(cost.locator(".summary-measure")).toHaveText("₹12,000");
+    await expect(cost.getByText("From Diesel Log", { exact: true })).toBeVisible();
     await summary.getByRole("link").click();
     await expect(page).toHaveURL(url => url.pathname === "/diesel" && url.searchParams.get("rangeTo") === date &&
       url.searchParams.get("rangeFrom") === shiftDay(date, -6));

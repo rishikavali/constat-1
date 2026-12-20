@@ -17,7 +17,6 @@ import { WorkValueTable } from "./work-value-table";
 import { operationsStatistics } from "@/lib/operations-statistics";
 import { statistics } from "@/lib/statistics";
 import { money, number } from "@/lib/format";
-import { formatQuantity } from "@/lib/quantity-display";
 import { machineryOverviewRows, machineryUsageTotals, machineryUsageUnitLabel } from "@/lib/machinery-usage";
 import { machineIdentity, machineRegisterValue } from "@/lib/machine-register";
 import { useSiteMachineRecords } from "./use-site-machine-records";
@@ -27,6 +26,8 @@ import { SummaryMeasure, SummarySection } from "./summary-register-link";
 import type { CloudDomain } from "@/lib/supabase/operations";
 
 type DomainStatus = "loading" | "error" | "ready";
+
+const dieselLitres = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 function DomainFeedback({ domain, label, status }: { domain: CloudDomain; label: string; status: DomainStatus }) {
   const { cloudDomains, refreshCloudDomain } = useStore();
@@ -119,11 +120,11 @@ export function DashboardStandingResults({
             <DomainFeedback domain="costs" label="Diesel" status={costsStatus} />}
           {costsStatus === "ready" && <>
           {show("diesel:filled") && <SummarySection href={reportHref("/diesel")} label={label("diesel:filled", "Diesel filled")}>
-            <SummaryMeasure value={presence.diesel ? formatQuantity(s.litres, presence.dieselDecimals) : <span aria-label="No diesel entries in this period">—</span>}
+            <SummaryMeasure value={presence.diesel ? dieselLitres.format(s.litres) : <span aria-label="No diesel entries in this period">—</span>}
               unit={presence.diesel ? "L" : undefined} />
           </SummarySection>}
           {show("diesel:cost") && <SummarySection href={reportHref("/diesel")} label={label("diesel:cost", "Diesel cost")}>
-            <SummaryMeasure value={presence.diesel ? money(s.cost) : <span aria-label="No diesel entries in this period">—</span>} />
+            <SummaryMeasure value={presence.diesel ? `₹${number(s.cost, 0)}` : <span aria-label="No diesel entries in this period">—</span>} />
             <p className="hint dashboard-cost-source">From {defaultMetricLabel(db, projectId, "diesel")}</p>
           </SummarySection>}
           </>}

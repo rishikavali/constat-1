@@ -522,6 +522,24 @@ describe("dashboard record-aware empty states", () => {
     for (const label of ["Other selected totals", "Measured waste", "Concrete tests", "Equipment usage", "Recorded workforce", "Steel consumed"])
       expect(html).not.toContain(label);
   });
+  it("rounds only the displayed diesel totals after summing the selected period", () => {
+    const [fill] = createSeed(photo).diesel;
+    store.db.diesel = [
+      { ...fill, id: "first", date: today(), litres: 64.00025, amount: 6400.03 },
+      { ...fill, id: "second", date: today(), litres: 534, amount: 55218 },
+      { ...fill, id: "earlier", date: shiftDay(today(), -1), litres: 600.0049, amount: 61838.48 },
+    ];
+    const daily = text(render());
+    expect(daily).toContain("Diesel filled598.00 L");
+    expect(daily).toContain("Diesel cost₹61,618From Diesel Log");
+    standingSelection = '{"preset":"7 days"}';
+    const weekly = text(render());
+    expect(weekly).toContain("Diesel filled1,198.01 L");
+    expect(weekly).toContain("Diesel cost₹1,23,457From Diesel Log");
+    const totals = statistics(store.db, site, shiftDay(today(), -6), today());
+    expect(totals.litres).toBeCloseTo(1198.00515, 6);
+    expect(totals.cost).toBeCloseTo(123456.51, 2);
+  });
   it("keeps Diesel Log and Daily Expenses totals separate for the selected day and permitted registers", () => {
     const db = createSeed(photo);
     store.db = db;
@@ -534,7 +552,8 @@ describe("dashboard record-aware empty states", () => {
     // Even an expense labelled "Diesel purchase" belongs to Daily Expenses.
     db.accounts = db.accounts.map(row => ({ ...row, date: today() }));
     const both = text(render());
-    expect(both).toContain("Diesel cost₹7,300.03From Diesel Log");
+    expect(both).toContain("Diesel cost₹7,300From Diesel Log");
+    expect(statistics(db, site, today(), today()).cost).toBeCloseTo(7300.03, 2);
     expect(both).toContain("Recorded daily expenses₹7,600From the Daily Expenses register");
     expect(both).not.toContain("Recorded site expenses");
     store.role = "Employee";
@@ -544,7 +563,7 @@ describe("dashboard record-aware empty states", () => {
     expect(expenses).not.toContain("From Diesel Log");
     store.trackingViewMetricIds = ["diesel"];
     const diesel = text(render());
-    expect(diesel).toContain("Diesel cost₹7,300.03");
+    expect(diesel).toContain("Diesel cost₹7,300From Diesel Log");
     expect(diesel).not.toContain("From the Daily Expenses register");
   });
   it("keeps current open issues independent of the selected period and keeps populated calculations", () => {

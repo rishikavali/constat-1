@@ -35,7 +35,8 @@ test("diesel CRUD preserves historical attachments and recalculates dashboard to
   await navigate(page, "/dashboard");
   const dieselTotal = page.getByRole("region", { name: "Diesel filled", exact: true });
   const litres = dieselTotal.locator(".summary-measure strong");
-  await expect(litres).toHaveText(/^[\d,]+$/);
+  const cardLitres = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  await expect(litres).toHaveText(/^[\d,]+\.\d{2}$/);
   const before = Number((await litres.innerText()).replaceAll(",", ""));
   await navigate(page, "/diesel?period=All+time");
   await page.getByRole("button", { name: "Record diesel", exact: true }).first().click();
@@ -49,9 +50,9 @@ test("diesel CRUD preserves historical attachments and recalculates dashboard to
   await form.getByRole("button", { name: "Save diesel", exact: true }).click();
   await expect(form).toBeHidden();
   await navigate(page, "/dashboard");
-  await expect(litres).toHaveText(new Intl.NumberFormat("en-IN").format(before + 83));
+  await expect(litres).toHaveText(cardLitres.format(before + 83));
   await page.reload();
-  await expect(litres).toHaveText(new Intl.NumberFormat("en-IN").format(before + 83));
+  await expect(litres).toHaveText(cardLitres.format(before + 83));
 
   await navigate(page, "/diesel?period=All+time");
   const row = (amount: string) => page.getByRole("row").filter({ has: page.getByRole("cell", { name: amount, exact: true }) });
@@ -84,7 +85,7 @@ test("diesel CRUD preserves historical attachments and recalculates dashboard to
   await confirm(page, "Delete record");
   await expect(row("₹7,695")).toHaveCount(0);
   await navigate(page, "/dashboard");
-  await expect(litres).toHaveText(new Intl.NumberFormat("en-IN").format(before));
+  await expect(litres).toHaveText(cardLitres.format(before));
   expect(errors).toEqual([]);
 });
 test("material create, edit, negative-stock validation, delete and inventory", async ({
