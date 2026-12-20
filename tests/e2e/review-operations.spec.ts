@@ -111,7 +111,7 @@ test("record attachments have a keyboard-close viewer with zoom, fit and downloa
   await expect(thumbnail).toBeFocused();
 });
 
-test("daily report PDF uses the chosen site day and permitted sections", async ({ page, browser }) => {
+test("daily report PDF uses the chosen site day and permitted sections", async ({ page, browser, browserName }, info) => {
   await demo(page, "Employee");
   await expect(page.getByRole("button", { name: "Daily report PDF" })).toHaveCount(0);
   await page.goto("/data");
@@ -119,11 +119,26 @@ test("daily report PDF uses the chosen site day and permitted sections", async (
   await expect(page.locator('select option[value="daily"]')).toHaveCount(0);
 
   const ownerContext = await browser.newContext({ baseURL: new URL(page.url()).origin });
-  const { admin, organizationId, siteId, email, password } = await createLocalOwnerFixture(await ownerContext.newPage(), "Daily PDF QA");
+  const ownerPage = await ownerContext.newPage();
+  const { admin, organizationId, siteId, email, password } = await createLocalOwnerFixture(ownerPage, "Daily PDF QA");
   const owner = createClient<SupabaseDatabase>(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
     { auth: { persistSession: false, autoRefreshToken: false } });
   expect((await owner.auth.signInWithPassword({ email, password })).error).toBeNull();
   const chosenDay = shiftDay(today(), -1);
+  const works = "Checked the pump\nInspected the hose";
+  const remarks = "First remark\nSecond remark";
+  await ownerPage.goto("/daily-work-notes?period=All+time");
+  await ownerPage.locator(".register-toolbar").getByRole("button", { name: "Add daily note" }).click();
+  const form = ownerPage.getByRole("dialog", { name: "Add Work Diary" });
+  await form.getByRole("textbox", { name: "Date", exact: true }).fill(chosenDay);
+  await form.getByRole("textbox", { name: "Work 1 *" }).fill(works);
+  await form.getByRole("textbox", { name: "General remarks" }).fill(remarks);
+  await form.getByRole("button", { name: "Save record" }).click();
+  await expect(form).toBeHidden();
+  // Keep the no-note day printable.
+  expect((await owner.from("labour_attendance").insert({
+    organization_id: organizationId, project_id: siteId, record_date: today(), labour_count: 7,
+  })).error).toBeNull();
   const itemId = crypto.randomUUID();
   expect((await owner.rpc("create_work_item_with_rate", {
     target_project_id: siteId, metric_id: itemId, metric_name: "PDF QA excavation", metric_description: "",
@@ -155,9 +170,10 @@ test("daily report PDF uses the chosen site day and permitted sections", async (
     organization_id: organizationId, profile_id: profileId, role: "employee", status: "approved",
     approved_at: new Date().toISOString(), can_view_summaries: true,
   })).error).toBeNull();
+  const otherGrants = ["attendance", "labour", `custom:${itemId}`, "daily-machinery-usage"];
   expect((await owner.from("project_memberships").insert({
     organization_id: organizationId, project_id: siteId, profile_id: profileId, status: "active", view_work_values: false,
-    tracking_view_metric_ids: ["attendance", "labour", `custom:${itemId}`, "daily-machinery-usage", "daily-work-notes"],
+    tracking_view_metric_ids: [...otherGrants, "daily-work-notes"],
     tracking_metric_ids: [],
   })).error).toBeNull();
   await ownerContext.close();
@@ -166,18 +182,46 @@ test("daily report PDF uses the chosen site day and permitted sections", async (
   await page.goto("/data");
   await page.getByRole("combobox", { name: "Report", exact: true }).selectOption("daily");
   await expect(page.getByRole("button", { name: "Export All Data" })).toHaveCount(0);
-  await page.getByRole("textbox", { name: "Report date", exact: true }).fill(displayDate(chosenDay));
-  await expect(page.getByRole("region", { name: "Report preview" })).toContainText(displayDate(chosenDay));
-  const report = page.waitForEvent("popup");
-  await page.getByRole("button", { name: "Print / Save as PDF" }).click();
-  const printable = await report;
-  await expect(printable.getByRole("heading", { name: "Daily site report" })).toBeVisible();
-  await expect(printable.locator("body")).toContainText(displayDate(chosenDay));
+  const date = page.getByRole("textbox", { name: "Report date", exact: true });
+  const preview = page.getByRole("region", { name: "Report preview" });
+  const openPrint = async (day: string, name: string) => {
+    await expect(preview).toContainText(displayDate(day));
+    const report = page.waitForEvent("popup");
+    await page.getByRole("button", { name: "Print / Save as PDF" }).click();
+    const printable = await report;
+    await expect(printable.getByRole("heading", { name: "Daily site report" })).toBeVisible();
+    await expect(printable.locator("body")).toContainText(displayDate(day));
+    if (browserName === "chromium") await printable.pdf({ path: info.outputPath(`${name}.pdf`), format: "A4", printBackground: true });
+    return printable;
+  };
+  await date.fill(displayDate(chosenDay));
+  const diary = preview.getByRole("heading", { name: "Work Diary" });
+  await expect(diary).toBeVisible();
+  for (const text of [works, remarks]) {
+    const value = preview.getByText(text, { exact: true });
+    await expect(value).toHaveCSS("white-space", "pre-wrap");
+    expect(await value.innerText()).toBe(text);
+  }
+  const printable = await openPrint(chosenDay, "saved-note");
   for (const title of ["Employee attendance", "Labour", "Work executed", "Machinery usage", "Work Diary"])
     await expect(printable.getByRole("heading", { name: title, exact: true })).toBeVisible();
   await expect(printable.getByRole("row", { name: "PDF QA excavation 9 m³" })).toBeVisible();
+  for (const text of [works, remarks]) expect(await printable.getByText(text, { exact: true }).innerText()).toBe(text);
   await expect(printable.locator("body")).not.toContainText(/₹|Rate|Total value/);
   await printable.close();
+
+  const checkOmitted = async (day: string, name: string) => {
+    const output = await openPrint(day, name);
+    for (const content of [preview, output.locator("body")])
+      await expect(content).not.toContainText(/Work Diary|Checked the pump|First remark/);
+    await output.close();
+  };
+  await date.fill(displayDate(today()));
+  await checkOmitted(today(), "no-note");
+  expect((await owner.from("project_memberships").update({ tracking_view_metric_ids: otherGrants })
+    .eq("project_id", siteId).eq("profile_id", profileId)).error).toBeNull();
+  await page.goto(`/data?reportSite=${siteId}&reportDate=${chosenDay}#reports`);
+  await checkOmitted(chosenDay, "no-diary-access");
 });
 
 test("missing daily sections open the correct dated entry forms", async ({ page }) => {

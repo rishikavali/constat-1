@@ -1,4 +1,4 @@
-import { dailySiteOperationalReport } from "./daily-report";
+import { dailyDiaryTitle, dailySiteOperationalReport } from "./daily-report";
 import { visibleEmployeeRegisters } from "./employee-register";
 import { inRange, money, number } from "./format";
 import type { Database } from "./models";
@@ -146,8 +146,13 @@ export function prepareDailySiteReport(db: Database, projectId: string, day: str
   const { measures, ...report } = dailySiteOperationalReport(db, projectId, day, viewIds, fleetNames, canViewWorkValues);
   const usageMeasures = measures.filter(isMachineryUsageMeasure);
   const usageTotals = usageMeasures.length ? usageReportTotals(usageMeasures) : [];
-  if (usageTotals.length) report.sections.push({ title: "Machinery usage totals", columns: ["Measure", "Total"],
-    rows: usageTotals.map(total => [total.label, total.value]) });
+  if (usageTotals.length) {
+    const diaryIndex = report.sections.findIndex(section => section.title === dailyDiaryTitle);
+    report.sections.splice(diaryIndex < 0 ? report.sections.length : diaryIndex, 0, {
+      title: "Machinery usage totals", columns: ["Measure", "Total"],
+      rows: usageTotals.map(total => [total.label, total.value]),
+    });
+  }
   return { report, choices: [], totals: [...reportTotals(measures.filter(measure => !isMachineryUsageMeasure(measure))), ...usageTotals] };
 }
 

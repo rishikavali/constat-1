@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Download, Printer } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
+import { dailyDiaryTitle } from "@/lib/daily-report";
 import { reportLinkedDate } from "@/lib/daily-report-navigation";
 import { dateInputError } from "@/lib/dashboard-date-range";
 import { dailyExpensesScope } from "@/lib/expense-register";
@@ -208,6 +209,7 @@ function workforcePreviewValue(value: string) {
 
 function ReportPreview({ id, prepared: { report, totals } }: { id: string; prepared: PreparedReport }) {
   const daily = id === "daily";
+  const diary = daily && report.sections.find(section => section.title === dailyDiaryTitle);
   const machines = ["daily", "machinery", "diesel", "daily-machinery-usage"].includes(id)
     ? report.sections.find(section => section.columns.includes(machineTypeField.title) && section.rows.length) : undefined;
   const workforce = (total: PreparedReport["totals"][number]) => ["Present", "Absent", "Labour count"].includes(total.label);
@@ -227,6 +229,14 @@ function ReportPreview({ id, prepared: { report, totals } }: { id: string; prepa
         <ReportTotals title="Machinery usage" totals={totals.filter(isMachineryUsageMeasure)} />
       </div>
       {machines && <MachineReportPreview section={machines} />}
+      {diary && <div className="site-report-diary">
+        <h3>{diary.title}</h3>
+        <dl>
+          {diary.columns.map((label, index) => <div key={label}>
+            <dt>{label}</dt><dd>{diary.rows[0][index]}</dd>
+          </div>)}
+        </dl>
+      </div>}
       <ReportTotals title="Work executed" totals={totals.filter(total => !workforce(total) && !isMachineryUsageMeasure(total))} />
     </> : <>
       <ReportTotals title="Totals" totals={totals} />

@@ -67,6 +67,8 @@ export function dailyReportActivity(db: Database, projectId: string, date: strin
 
 export type DailyReportActivity = ReturnType<typeof dailyReportActivity>;
 
+export const dailyDiaryTitle = "Work Diary";
+
 export function dailySiteOperationalReport(db: Database, projectId: string, date: string,
   viewMetricIds: readonly string[] | null, fleetNames?: ReadonlyMap<string, string>,
   canViewWorkValues = false): OperationalReport & { measures: ReportMeasure[] } {
@@ -132,8 +134,11 @@ export function dailySiteOperationalReport(db: Database, projectId: string, date
         number(Number(row.values.quantity), 6), machineryUsageUnitLabel(savedMachineryUsageUnit(row)) || "—"])
         : [[saved.length ? "No machines marked used" : "Not recorded", "", "", ""]] });
   }
-  if (report.canViewDiary) sections.push({ title: "Work Diary", columns: ["Works executed", "General remarks"],
-    rows: [[report.diary?.values.works || (report.diary ? "—" : "Not recorded"), report.diary?.values.remarks || "—"]] });
+  const note = report.diary?.values;
+  if (note && (note.works?.trim() || note.remarks?.trim())) {
+    sections.push({ title: dailyDiaryTitle, columns: ["Works executed", "General remarks"],
+      rows: [[note.works || "—", note.remarks || "—"]] });
+  }
   return { title: "Daily site report", site: project ? `${project.name} — ${project.location}` : "Selected site",
     period: displayDate(date), recordCount, sections, measures };
 }

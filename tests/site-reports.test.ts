@@ -17,6 +17,27 @@ const request = (id: string, overrides: Partial<ReportRequest> = {}): ReportRequ
 });
 
 describe("Site reports", () => {
+  it("includes only the selected day's permitted diary text after the machinery totals", () => {
+    const db = createDemoSeed("");
+    const note = db.defaultTrackingEntries.find(row => row.metricId === "daily-work-notes")!;
+    const date = note.date;
+    note.values = { works: "Set out piers\nChecked levels", remarks: "First line\nSecond line" };
+    db.defaultTrackingEntries.push({ ...note, id: "offsite", projectId: "other", updatedAt: "2099-01-01",
+      values: { works: "Different site" } });
+    const daily = (from: string, viewIds: string[]) => prepareSiteReport({ db, projectId: site, viewIds },
+      request("daily", { from, to: from }), true)!.report;
+    const access = ["daily-machinery-usage", "daily-work-notes"];
+    const saved = daily(date, access);
+    expect(saved.sections.map(section => section.title)).toEqual(["Machinery usage", "Machinery usage totals", "Work Diary"]);
+    expect(saved.sections.at(-1)?.rows).toEqual([[note.values.works, note.values.remarks]]);
+    expect(JSON.stringify(saved)).not.toContain("diaryPhotos");
+    const denied = daily(date, ["daily-machinery-usage"]);
+    expect(denied.recordCount).toBe(saved.recordCount! - 1);
+    for (const report of [denied, daily(shiftDay(date, -20), access)]) {
+      expect(JSON.stringify(report)).not.toMatch(/Work Diary|Set out piers|Different site|First line/);
+    }
+  });
+
   it("counts the selected site's readable activity by record date without counting the daily cards or aggregate routes", () => {
     const db = createDemoSeed("");
     const day = "2031-12-07";
