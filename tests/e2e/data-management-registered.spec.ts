@@ -2,6 +2,32 @@ import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { createLocalOwnerFixture, seedLocalLegacyStartDate } from "./local-owner-fixture";
 
+test("Daily site report keeps the picker available through loading, retry and an empty result", async ({ page }) => {
+  await createLocalOwnerFixture(page, "Report retry QA");
+  const hold = Promise.withResolvers<void>();
+  const request = "**/api/workspace/on-site?*view=report";
+  await page.route(request, async route => {
+    await hold.promise;
+    await route.fulfill({ status: 503, json: { error: "Report temporarily unavailable" } });
+  });
+  const picker = page.getByRole("combobox", { name: "Report", exact: true });
+  const print = page.getByRole("button", { name: "Print / Save as PDF" });
+  try {
+    await page.goto("/data");
+    await expect(page.getByText("Loading daily site report…")).toBeVisible();
+    await expect(picker).toBeEnabled();
+    await expect(print).toBeDisabled();
+  } finally {
+    hold.resolve();
+  }
+  await expect(page.getByText("Report temporarily unavailable")).toBeVisible();
+  await expect(picker).toBeEnabled();
+  await page.unroute(request);
+  await page.getByRole("button", { name: "Retry report" }).click();
+  await expect(page.getByRole("region", { name: "Report preview" })).toContainText("No matching records.");
+  await expect(print).toBeDisabled();
+});
+
 test("registered Machines and their reports follow the selected site", async ({ page }) => {
   const { admin, organizationId, ownerId, siteId } = await createLocalOwnerFixture(page, "Machine reports QA");
   const { data: second, error } = await admin.from("projects").insert({

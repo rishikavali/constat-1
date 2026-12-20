@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Download, Printer } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { reportLinkedDate } from "@/lib/daily-report-navigation";
@@ -10,7 +11,7 @@ import { displayDate } from "@/lib/format";
 import { machineTypeField } from "@/lib/machine-register";
 import type { ReportSection } from "@/lib/operational-report";
 import { reportingRange, selectedReportingRange, type ReportingPeriod } from "@/lib/reporting-period";
-import { prepareSiteReport, siteReportOptions, type SiteReportOption } from "@/lib/site-reports";
+import { isMachineryUsageMeasure, prepareSiteReport, siteReportOptions, type SiteReportOption } from "@/lib/site-reports";
 import { useAttendanceRoster } from "./attendance-roster";
 import { CloudDomainGate } from "./cloud-domain";
 import { DateInput } from "./date-input";
@@ -29,28 +30,29 @@ const formats = [
   { id: "csv", label: "CSV" },
 ] as const;
 
+type PreparedReport = NonNullable<ReturnType<typeof prepareSiteReport>>;
+
 export function SiteReports({ projectId }: { projectId: string }) {
   const { db, trackingViewMetricIds, trackingMetricIds, canViewSummaries } = useStore();
   const options = siteReportOptions(db, projectId, trackingViewMetricIds ?? trackingMetricIds, canViewSummaries);
   const linkedDay = reportLinkedDate(useSearchParams(), projectId);
   const [reportId, setReportId] = useState(linkedDay ? "daily" : "");
   const selected = options.find(option => option.id === reportId) ?? options[0];
-  return <section id="reports" className="panel site-report-panel" aria-labelledby="site-reports-heading">
-    <h2 id="site-reports-heading">Reports</h2>
-    {selected ? <>
-      <Field label="Report" className="site-report-selector">
-        <SmartSelect aria-label="Report" value={selected.id} onChange={event => setReportId(event.target.value)}>
-          {options.map(option => <option key={option.id} value={option.id}>{option.title}</option>)}
-        </SmartSelect>
-      </Field>
-      <CloudDomainGate domains={selected.domains}>
-        {selected.id === "store-usage"
-          ? <StoreUsageReport option={selected} projectId={projectId} />
-          : <ReportConfiguration key={selected.id} option={selected} projectId={projectId}
-              initialDay={selected.id === "daily" ? linkedDay : null} />}
-      </CloudDomainGate>
-    </> : <p className="hint">You don’t have access to any reports for this site.</p>}
-  </section>;
+  if (!selected) return <p className="hint">You don’t have access to any reports for this site.</p>;
+  return <div className="site-report-panel">
+    {/* Keep the picker available even when a report is loading or needs a retry. */}
+    <Field label="Report" className="site-report-selector">
+      <SmartSelect aria-label="Report" value={selected.id} onChange={event => setReportId(event.target.value)}>
+        {options.map(option => <option key={option.id} value={option.id}>{option.title}</option>)}
+      </SmartSelect>
+    </Field>
+    <CloudDomainGate domains={selected.domains}>
+      {selected.id === "store-usage"
+        ? <StoreUsageReport option={selected} projectId={projectId} />
+        : <ReportConfiguration key={selected.id} option={selected} projectId={projectId}
+            initialDay={selected.id === "daily" ? linkedDay : null} />}
+    </CloudDomainGate>
+  </div>;
 }
 
 function StoreUsageReport({ option, projectId }: { option: SiteReportOption; projectId: string }) {
@@ -99,7 +101,7 @@ function ReportConfiguration({ option, projectId, storeItems, initialDay = null 
   const ready = (option.dates === "none" || shared.ready && !dayError) && !roster.loading && !roster.error &&
     (!needsFleetNames || !fleet.loading);
   const cloudDaily = mode === "supabase" && option.id === "daily";
-  const daily = useDailySiteData<NonNullable<ReturnType<typeof prepareSiteReport>>>(projectId, day, "report", cloudDaily && ready);
+  const daily = useDailySiteData<PreparedReport>(projectId, day, "report", cloudDaily && ready);
   const prepared = cloudDaily ? daily.data : ready ? prepareSiteReport({ db, projectId, viewIds, canViewWorkValues, storeItems, fleetNames,
     attendancePeople: needsRoster ? roster.people : undefined },
     {
@@ -131,7 +133,7 @@ function ReportConfiguration({ option, projectId, storeItems, initialDay = null 
       }
       if (signal.aborted) return;
       const latest = cloudDaily
-        ? await fetchDailySiteData<NonNullable<ReturnType<typeof prepareSiteReport>>>(projectId, day, "report", signal)
+        ? await fetchDailySiteData<PreparedReport>(projectId, day, "report", signal)
         : prepared;
       if (!latest.report.recordCount) throw new Error("No records match this report date.");
       await exportReport(latest.report, format, printWindow ?? undefined, signal);
@@ -145,71 +147,104 @@ function ReportConfiguration({ option, projectId, storeItems, initialDay = null 
   }
 
   return <>
-    <div className="site-report-controls">
-      {option.dates === "day" && <Field label="Report date" error={shared.ready ? dayError ?? undefined : undefined}>
-        <DateInput label="Report date" value={day} min={shared.minimumDate ?? undefined} max={shared.now}
-          error={shared.ready ? dayError ?? undefined : undefined} onChange={setDay} />
-      </Field>}
-      {option.dates === "range" && <div className="site-report-date">
-        <span className="site-report-control-label">Date range</span>
-        <ReportingDateRange label="Report" includeToday={false} selection={{ period, setPeriod }} />
-      </div>}
+    {option.dates === "day" && <Field label="Report date" className="site-report-date" error={shared.ready ? dayError ?? undefined : undefined}>
+      <DateInput label="Report date" value={day} min={shared.minimumDate ?? undefined} max={shared.now}
+        error={shared.ready ? dayError ?? undefined : undefined} onChange={setDay} />
+    </Field>}
+    {option.dates === "range" && <div className="site-report-date">
+      <span className="site-report-control-label">Date range</span>
+      <ReportingDateRange label="Report" includeToday={false} selection={{ period, setPeriod }} />
+    </div>}
+    {option.dates !== "day" && <div className="site-report-filters">
       {option.filter && prepared && <Field label={option.filter.name}>
         <SmartSelect aria-label={option.filter.name} value={filterId} onChange={event => setFilterId(event.target.value)}>
           <option value="">{option.filter.all}</option>
           {prepared.choices.map(choice => <option key={choice.id} value={choice.id}>{choice.label}</option>)}
         </SmartSelect>
       </Field>}
-      {option.dates !== "day" && <div>
+      <div>
         <span className="site-report-control-label">Search</span>
         <SearchInput value={search} onChange={setSearch} placeholder="Search…" ariaLabel="Search report records" />
+      </div>
+    </div>}
+    <Field label="Format">
+      <SmartSelect aria-label="Format" value={format} onChange={event => setFormat(event.target.value as ReportFormat)}>
+        {formats.filter(item => option.dates !== "day" || item.id === "pdf")
+          .map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+      </SmartSelect>
+    </Field>
+    <Button type="button" disabled={!prepared?.report.recordCount || exporting} onClick={() => void runExport()}>
+      {format === "pdf" ? <Printer size={16} aria-hidden="true" /> : <Download size={16} aria-hidden="true" />}
+      {exporting ? "Exporting…" : format === "pdf" ? "Print / Save as PDF" : "Export report"}
+    </Button>
+    <div className="site-report-result">
+      {exportError && <p className="error-message" role="alert">{exportError}</p>}
+      {option.dates !== "none" && !shared.ready && (shared.error ?
+        <div className="error-message" role="alert">
+          <p>{shared.error}</p>
+          <Button variant="secondary" onClick={shared.retry}>Retry date options</Button>
+        </div> : <p className="hint" role="status">Loading reporting dates…</p>)}
+      {roster.loading && <p className="hint" role="status">Loading employees…</p>}
+      {needsFleetNames && fleet.loading && <p className="hint" role="status">Loading machine names…</p>}
+      {roster.error && <div className="error-message" role="alert">
+        <p>{roster.error}</p>
+        <Button variant="secondary" onClick={roster.retry}>Retry employees</Button>
       </div>}
-      <Field label="Format">
-        <SmartSelect aria-label="Format" value={format} onChange={event => setFormat(event.target.value as ReportFormat)}>
-          {formats.filter(item => option.dates !== "day" || item.id === "pdf")
-            .map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
-        </SmartSelect>
-      </Field>
-    </div>
-    {option.dates !== "none" && !shared.ready && (shared.error ?
-      <div className="error-message" role="alert">
-        <p>{shared.error}</p>
-        <Button variant="secondary" onClick={shared.retry}>Retry date options</Button>
-      </div> : <p className="hint" role="status">Loading reporting dates…</p>)}
-    {roster.loading && <p className="hint" role="status">Loading employees…</p>}
-    {needsFleetNames && fleet.loading && <p className="hint" role="status">Loading machine names…</p>}
-    {roster.error && <div className="error-message" role="alert">
-      <p>{roster.error}</p>
-      <Button variant="secondary" onClick={roster.retry}>Retry employees</Button>
-    </div>}
-    {daily.loading && <p className="hint" role="status">Loading daily site report…</p>}
-    {daily.error && <div className="error-message" role="alert">
-      <p>{daily.error}</p>
-      <Button variant="secondary" onClick={daily.retry}>Retry report</Button>
-    </div>}
-    {prepared && <section className="site-report-preview" aria-labelledby="report-preview-heading">
-      <h3 id="report-preview-heading">Report preview</h3>
-      <dl>
-        <div><dt>Report</dt><dd>{prepared.report.title}</dd></div>
-        <div><dt>Site</dt><dd>{prepared.report.site}</dd></div>
-        <div><dt>Period</dt><dd>{prepared.report.period}</dd></div>
-        {prepared.report.filters?.map(filter => <div key={filter.label}><dt>{filter.label}</dt><dd>{filter.value}</dd></div>)}
-        <div><dt>Matching records</dt><dd>{prepared.report.recordCount}</dd></div>
-        {prepared.totals.map(total => <div key={total.key}><dt>{total.label}</dt><dd>{total.value}</dd></div>)}
-      </dl>
-      {option.id === "accounts" && <p className="hint">{dailyExpensesScope}</p>}
-      {!prepared.report.recordCount && <p className="hint">No matching records.</p>}
-      {["daily", "machinery", "diesel", "daily-machinery-usage"].includes(option.id) && prepared.report.sections
-        .filter(section => section.columns.includes(machineTypeField.title) && section.rows.length)
-        .map(section => <MachineReportPreview key={section.title ?? option.id} section={section} />)}
-    </section>}
-    {exportError && <p className="error-message" role="alert">{exportError}</p>}
-    <div className="site-report-actions">
-      <Button type="button" disabled={!prepared?.report.recordCount || exporting} onClick={() => void runExport()}>
-        {exporting ? "Exporting…" : format === "pdf" ? "Print / Save as PDF" : "Export report"}
-      </Button>
+      {daily.loading && <p className="hint" role="status">Loading daily site report…</p>}
+      {daily.error && <div className="error-message" role="alert">
+        <p>{daily.error}</p>
+        <Button variant="secondary" onClick={daily.retry}>Retry report</Button>
+      </div>}
+      {prepared && <ReportPreview id={option.id} prepared={prepared} />}
     </div>
   </>;
+}
+
+function workforcePreviewValue(value: string) {
+  if (value === "1 people") return "1 person";
+  if (value === "1 workers") return "1 worker";
+  return value;
+}
+
+function ReportPreview({ id, prepared: { report, totals } }: { id: string; prepared: PreparedReport }) {
+  const daily = id === "daily";
+  const machines = ["daily", "machinery", "diesel", "daily-machinery-usage"].includes(id)
+    ? report.sections.find(section => section.columns.includes(machineTypeField.title) && section.rows.length) : undefined;
+  const workforce = (total: PreparedReport["totals"][number]) => ["Present", "Absent", "Labour count"].includes(total.label);
+  return <section className="site-report-preview" aria-label="Report preview">
+    <h2>{report.title}</h2>
+    <dl className="site-report-context">
+      <div><dt>Site</dt><dd>{report.site}</dd></div>
+      <div><dt>Period</dt><dd>{report.period}</dd></div>
+      {report.recordCount !== undefined && <div><dt>Matching records</dt><dd>{report.recordCount}</dd></div>}
+      {report.filters?.map(filter => <div key={filter.label}><dt>{filter.label}</dt><dd>{filter.value}</dd></div>)}
+    </dl>
+    {daily ? <>
+      <div className="site-report-daily-summary">
+        <ReportTotals title="Workforce" totals={totals.filter(workforce).map(total => ({
+          ...total, value: workforcePreviewValue(total.value),
+        }))} />
+        <ReportTotals title="Machinery usage" totals={totals.filter(isMachineryUsageMeasure)} />
+      </div>
+      {machines && <MachineReportPreview section={machines} />}
+      <ReportTotals title="Work executed" totals={totals.filter(total => !workforce(total) && !isMachineryUsageMeasure(total))} />
+    </> : <>
+      <ReportTotals title="Totals" totals={totals} />
+      {id === "accounts" && <p className="hint">{dailyExpensesScope}</p>}
+      {machines && <MachineReportPreview section={machines} />}
+    </>}
+    {!report.recordCount && <p className="hint">No matching records.</p>}
+  </section>;
+}
+
+function ReportTotals({ title, totals }: { title: string; totals: PreparedReport["totals"] }) {
+  if (!totals.length) return null;
+  return <div className="site-report-totals">
+    <h3>{title}</h3>
+    <dl>
+      {totals.map(total => <div key={total.key}><dt>{total.label}</dt><dd>{total.value}</dd></div>)}
+    </dl>
+  </div>;
 }
 
 const numericMachineColumns = new Set(["Identification", "Opening meter", "Closing meter", "Quantity", "Amount", "Usage"]);

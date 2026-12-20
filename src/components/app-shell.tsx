@@ -14,7 +14,7 @@ import {
   HardHat,
   Package,
   Layers,
-  Database,
+  FileChartColumn,
   PanelLeftClose,
   PanelLeftOpen,
   Menu,
@@ -42,7 +42,7 @@ import { RecordsPage } from "./records";
 import { MaterialLogPage } from "./material-log";
 import { EmployeesPage } from "./employees";
 import { AttendancePage } from "./attendance";
-import { DataManagement } from "./management";
+import { ReportsPage } from "./management";
 import { OperationsModule } from "./operations";
 import { SiteIssuesPage } from "./site-issues";
 import { DailyExpensesPage } from "./daily-expenses";
@@ -136,7 +136,7 @@ const groups = [
         icon: SlidersHorizontal,
       },
       { href: "/my-sites", label: "My Sites", icon: Building2 },
-      { href: "/data", label: "Data Management", icon: Database },
+      { href: "/data", label: "Reports", icon: FileChartColumn },
     ],
   },
 ];
@@ -291,7 +291,7 @@ export function AppShell() {
   }, [pathname]);
   useEffect(() => {
     document.title = pathname === "/my-sites" ? "My Sites — ConStat"
-      : pathname === "/data" ? "Data Management — ConStat"
+      : pathname === "/data" ? "Reports — ConStat"
       : pathname === "/custom-tracking" || pathname.startsWith("/custom-tracking/") ? "Tracking setup — ConStat"
       : pathname === "/work-activities" || pathname.startsWith("/work-activities/") ? "Work Log — ConStat"
       : pathname === "/help" || pathname.startsWith("/help/") ? "Help — ConStat"
@@ -473,7 +473,7 @@ export function AppShell() {
     ) : pathname === "/my-sites" ? (
       <MySites {...props} onSelectCompany={selectCompany} />
     ) : pathname === "/data" ? (
-      <DataManagement projectId={projectId} />
+      <ReportsPage projectId={projectId} />
     ) : pathname === "/help" || pathname.startsWith("/help/") ? (
       <HelpPage slug={pathname === "/help" ? null : pathname.slice("/help/".length)} />
     ) : pathname === "/on-site" ? (
@@ -767,7 +767,7 @@ export function AppShell() {
                   {reportsMatch && <div className="sidebar-search-results">
                     <Link href="/data#reports" aria-label="Reports" prefetch={false}
                       onNavigate={() => { focusDestination.current = mobileOpen; setMobileOpen(false); }}>
-                      Reports<small>Data Management</small>
+                      Reports<small>Settings</small>
                     </Link>
                   </div>}
                   {workItemSearchResults.length > 0 && <div className="sidebar-search-results" aria-label="Work Sheet search results">

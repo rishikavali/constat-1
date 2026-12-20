@@ -136,15 +136,19 @@ export function prepareSiteReport(context: RegisterReportContext, request: Repor
   return { report, choices: dataset.choices ?? [], totals };
 }
 
+const usageLabels = new Set(["Recorded hours", "Recorded distance", "Recorded usage", "Machines used"]);
+export function isMachineryUsageMeasure(measure: Pick<ReportMeasure, "label">) {
+  return usageLabels.has(measure.label);
+}
+
 export function prepareDailySiteReport(db: Database, projectId: string, day: string, viewIds: readonly string[] | null,
   fleetNames?: ReadonlyMap<string, string>, canViewWorkValues = false) {
   const { measures, ...report } = dailySiteOperationalReport(db, projectId, day, viewIds, fleetNames, canViewWorkValues);
-  const usageLabels = new Set(["Recorded hours", "Recorded distance", "Recorded usage", "Machines used"]);
-  const usageMeasures = measures.filter(measure => usageLabels.has(measure.label));
+  const usageMeasures = measures.filter(isMachineryUsageMeasure);
   const usageTotals = usageMeasures.length ? usageReportTotals(usageMeasures) : [];
   if (usageTotals.length) report.sections.push({ title: "Machinery usage totals", columns: ["Measure", "Total"],
     rows: usageTotals.map(total => [total.label, total.value]) });
-  return { report, choices: [], totals: [...reportTotals(measures.filter(measure => !usageLabels.has(measure.label))), ...usageTotals] };
+  return { report, choices: [], totals: [...reportTotals(measures.filter(measure => !isMachineryUsageMeasure(measure))), ...usageTotals] };
 }
 
 function usageReportTotals(measures: ReportMeasure[]) {

@@ -16,7 +16,7 @@ const request = (id: string, overrides: Partial<ReportRequest> = {}): ReportRequ
   id, from: "", to: "", period: "All time", filterId: "", search: "", ...overrides,
 });
 
-describe("Data Management reports", () => {
+describe("Site reports", () => {
   it("counts the selected site's readable activity by record date without counting the daily cards or aggregate routes", () => {
     const db = createDemoSeed("");
     const day = "2031-12-07";

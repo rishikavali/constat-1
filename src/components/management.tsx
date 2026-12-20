@@ -21,10 +21,10 @@ import { CloudBillingGate } from "./cloud-billing-gate";
 import { CloudDomainGate } from "./cloud-domain";
 import { SiteReports } from "./site-reports";
 
-export function DataManagement({ projectId = "" }: { projectId?: string }) {
+export function ReportsPage({ projectId = "" }: { projectId?: string }) {
   const { mode, role } = useStore();
-  return <>
-    <PageHeading title="Data Management" description="Configure and export reports for the selected site." />
+  return <div className="reports-page" id="reports">
+    <PageHeading title="Reports" description="Preview and export reports for this site." />
     {projectId ? <CloudBillingGate projectId={projectId}>
       <CloudDomainGate domains={["customTracking"]}>
         <Suspense fallback={<p className="hint" role="status">Opening reports…</p>}>
@@ -33,7 +33,7 @@ export function DataManagement({ projectId = "" }: { projectId?: string }) {
       </CloudDomainGate>
     </CloudBillingGate> : <p className="hint">Select a site to configure a report.</p>}
     {mode === "demo" && role === "Super Admin" && <DemoDataTools />}
-  </>;
+  </div>;
 }
 
 function DemoDataTools() {

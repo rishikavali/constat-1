@@ -82,7 +82,8 @@ test("registered employee categories keep separate view and edit grants", async 
     await expect(employeePage.getByRole("button", { name: "Export All Data" })).toHaveCount(0);
     await expect(employeePage.getByRole("combobox", { name: "Category" }).locator("option")).toHaveText(["All", "Non-technical"]);
     const preview = employeePage.getByRole("region", { name: "Report preview" });
-    await expect(preview.locator("dd")).toHaveText(["Employees", "Workforce access QA sample site — Disposable local", "Current roster", "1"]);
+    await expect(preview.getByRole("heading", { level: 2 })).toHaveText("Employees");
+    await expect(preview.locator("dd")).toHaveText(["Workforce access QA sample site — Disposable local", "Current roster", "1"]);
     const download = employeePage.waitForEvent("download");
     await employeePage.getByRole("button", { name: "Export report" }).click();
     const csv = await readFile((await (await download).path())!, "utf8");

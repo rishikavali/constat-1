@@ -46,7 +46,8 @@ test("expense reports preserve filters and export beyond the visible page", asyn
   const reportSearch = page.getByRole("textbox", { name: "Search report records" });
   await reportSearch.fill("QA export");
   const preview = page.getByRole("region", { name: "Report preview" });
-  await expect(preview.locator("dd")).toContainText(["Daily Expenses", "Residential Tower", displayDate(today()), "QA export", "16", "₹160"]);
+  await expect(preview.getByRole("heading", { level: 2 })).toHaveText("Daily Expenses");
+  await expect(preview.locator("dd")).toContainText(["Residential Tower", displayDate(today()), "16", "QA export", "₹160"]);
   const exportButton = page.getByRole("button", { name: "Export report", exact: true });
   const csvDownload = page.waitForEvent("download");
   await exportButton.click();

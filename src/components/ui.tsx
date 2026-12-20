@@ -3,7 +3,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import * as AlertDialog from "@radix-ui/react-alert-dialog";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
-import { X, ChevronLeft, ChevronRight, Search, FolderOpen, Building2, ClipboardList, Database, LayoutDashboard, Layers3, Package, SlidersHorizontal, Truck, UserRound, Users, Wallet } from "lucide-react";
+import { X, ChevronLeft, ChevronRight, Search, FolderOpen, Building2, ClipboardList, Database, FileChartColumn, LayoutDashboard, Layers3, Package, SlidersHorizontal, Truck, UserRound, Users, Wallet } from "lucide-react";
 import { Children, Fragment, cloneElement, createContext, isValidElement, useContext, useEffect, useId, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { flushSync } from "react-dom";
@@ -112,6 +112,7 @@ function headingIcon(title: string) {
   const iconProps = { size: 18, strokeWidth: 1.7 };
   if (name === "site overview") return <LayoutDashboard {...iconProps} />;
   if (name === "my sites") return <Building2 {...iconProps} />;
+  if (name === "reports") return <FileChartColumn {...iconProps} />;
   if (name.includes("daily work") || name.includes("activity") || name.includes("attendance")) return <ClipboardList {...iconProps} />;
   if (/employee|workforce|labour|user/.test(name)) return <Users {...iconProps} />;
   if (/material|cement|steel|inventory|stock|store/.test(name)) return <Package {...iconProps} />;
