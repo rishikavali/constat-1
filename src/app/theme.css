@@ -1018,33 +1018,7 @@ body:has(.tracking-shell) .custom-record-entry-modal .record-form > .form-action
 body:has(.tracking-shell) .custom-record-entry-modal .record-form > .form-actions { position: static; padding-bottom: 0; }
 
 .modal.work-sheet-entry-dialog { max-width: 520px; }
-.work-sheet-entry-dialog h2 { font-size: 22px; letter-spacing: -.03em; }
-.work-sheet-entry-dialog .field { font-size: 13px; }
-.work-entry-picker .search-input { flex: none; min-width: 0; max-width: none; }
-.work-entry-picker .search-input input { background: transparent; }
-.work-entry-options {
-  --work-entry-row: 44px;
-  height: calc(var(--work-entry-row) * var(--work-entry-rows) + 2px);
-  overflow-y: auto;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-}
-.work-entry-options label {
-  display: grid;
-  grid-template-columns: 16px minmax(0, 1fr) fit-content(38%);
-  align-items: center;
-  gap: 10px;
-  min-height: var(--work-entry-row);
-  padding: 8px 12px;
-  cursor: pointer;
-}
-.work-entry-options label + label { border-top: 1px solid var(--border); }
-.work-entry-options label:hover { background: var(--surface-muted); }
-.work-entry-options label:has(:checked) { background: var(--surface-hover); font-weight: 600; }
-.work-entry-options label:has(:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
-.work-entry-options input[type="radio"] { width: 16px; height: 16px; min-height: 0; padding: 0; cursor: pointer; }
-.work-entry-unit { color: var(--muted); font-weight: 400; text-align: right; }
-.work-entry-options .hint { margin: 0; padding: 12px; }
+.work-sheet-entry-dialog .compact-entry-fields > .field { grid-column: 1 / -1; }
 
 .modal.work-item-dialog {
   --work-item-inset: 22px;

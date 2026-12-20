@@ -17,6 +17,7 @@ import { visibleWorkItems } from "@/lib/work-item-selection";
 import { workEntryUnit, workItemPricedTotalsForRange, workItemRatesForSite, workItemUnit, WORK_QUANTITY, WORK_QUANTITY_NONNEGATIVE_MESSAGE, WORK_REMARKS, WORK_REMOVED } from "@/lib/work-sheet";
 import { dashboardReportHref, reportLinkedDate } from "@/lib/daily-report-navigation";
 import { RecordViewActions } from "./record-view-actions";
+import { SmartSelect } from "./smart-select";
 import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
 import { RegisterHeader, RegisterToolbar } from "./overview-header";
 import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
@@ -233,13 +234,8 @@ function WorkItemEntryForm({ items, entry, onClose }: {
     return { date: entry?.date ?? businessDay(), quantity: values[WORK_QUANTITY] ?? "", remarks: values[WORK_REMARKS] ?? "" };
   });
   const [date, setDate] = useState(initial.date);
-  const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState(entry?.definitionId ?? (items.length === 1 ? items[0].definition.id : ""));
-  const term = search.trim().toLowerCase();
-  const matches = items.filter(item => item.label.toLowerCase().includes(term));
   const definition = items.find(item => item.definition.id === selectedId)?.definition;
-  const selectedVisible = matches.some(item => item.definition.id === selectedId);
-  const list = useRef<HTMLDivElement>(null);
   const [quantity, setQuantity] = useState(initial.quantity);
   const [remarks, setRemarks] = useState(initial.remarks);
   const [quantityRequired, setQuantityRequired] = useState(false);
@@ -250,25 +246,15 @@ function WorkItemEntryForm({ items, entry, onClose }: {
   const unit = entry?.definition ? workEntryUnit(entry) : definition ? workItemUnit(definition) : "";
   const missingQuantity = quantity.trim() === "" || !Number.isFinite(Number(quantity));
   const quantityError = !missingQuantity && Number(quantity) < 0 ? WORK_QUANTITY_NONNEGATIVE_MESSAGE : "";
-  const invalidNewEntry = !entry && (!selectedVisible || !date || window.isDateLocked(date) || missingQuantity || !!quantityError);
-  function chooseItem(next: CustomTrackingDefinition) {
+  const invalidNewEntry = !entry && (!definition || !date || window.isDateLocked(date) || missingQuantity || !!quantityError);
+  function chooseItem(nextId: string) {
+    const next = items.find(item => item.definition.id === nextId)?.definition;
+    if (!next) return;
     if (definition && unit !== workItemUnit(next)) {
       setQuantity("");
       setQuantityRequired(false);
     }
     setSelectedId(next.id);
-  }
-  function handlePickerKey(event: React.KeyboardEvent<HTMLDivElement>) {
-    if (event.nativeEvent.isComposing || !(event.target instanceof HTMLInputElement)) return;
-    if (event.target.type === "search" && (event.key === "ArrowDown" || event.key === "Enter")) {
-      event.preventDefault();
-      const first = list.current?.querySelector<HTMLInputElement>("input");
-      first?.focus();
-      if (event.key === "Enter" && matches.length === 1) first?.click();
-    } else if (event.key === "Enter") {
-      event.preventDefault();
-      event.target.click();
-    }
   }
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -292,34 +278,26 @@ function WorkItemEntryForm({ items, entry, onClose }: {
     finally { submitting.current = false; setBusy(false); }
   }
   return <Modal open title={entry && definition ? `Edit ${definition.name} entry` : "Add work entry"}
-    className={entry ? undefined : "custom-record-entry-modal work-sheet-entry-dialog"}
-    description={entry ? "Record the quantity executed on one date." : null} onClose={onClose}
+    className={entry ? undefined : "custom-record-entry-modal compact-entry-modal machinery-entry-modal work-sheet-entry-dialog"}
+    description={entry ? "Record the quantity executed on one date." : "* Required"} onClose={onClose}
     onBeforeClose={() => !submitting.current} hasUnsavedChanges={changed}>
-    <form className="record-form" onSubmit={submit}>
+    <form className={entry ? "record-form" : "record-form compact-entry-form machinery-entry-form"} onSubmit={submit}>
       <div className={entry ? undefined : "custom-record-entry-fields"}>
         <EntryWindowNotice record={entry} date={date} />
-        <fieldset disabled={busy || window.locked} className="metric-form-fields">
+        <fieldset disabled={busy || window.locked} className={entry ? "metric-form-fields" : "metric-form-fields compact-entry-fields"}>
           <Field label="Date" required><DateInput required {...window.dateProps} value={date} onChange={setDate} /></Field>
-          {!entry && <div className="field work-entry-picker" onKeyDown={handlePickerKey}>
-            <span>Work item <b>*</b></span>
-            <SearchInput type="search" ariaLabel="Search work items" placeholder="Search work items…" value={search} onChange={setSearch} />
-            <div ref={list} role="radiogroup" aria-label="Work item" aria-required="true" className="work-entry-options"
-              style={{ "--work-entry-rows": Math.min(items.length, 4) } as React.CSSProperties}>
-              {matches.map(item => <label key={item.definition.id}>
-                <input type="radio" name="work-item" required value={item.definition.id}
-                  checked={selectedId === item.definition.id} onChange={() => chooseItem(item.definition)} />
-                <span>{item.label}</span>
-                <span className="work-entry-unit">{workItemUnit(item.definition)}</span>
-              </label>)}
-              {!matches.length && <p className="hint" role="status">No matching work items</p>}
-            </div>
-          </div>}
+          {!entry && <Field label="Work item" required>
+            <SmartSelect required value={selectedId} onChange={event => chooseItem(event.target.value)}>
+              <option value="" disabled>Select work item</option>
+              {items.map(({ definition, label }) => <option key={definition.id} value={definition.id}>{label}</option>)}
+            </SmartSelect>
+          </Field>}
           <Field label={`Quantity executed${unit ? ` (${unit})` : ""}`} required error={quantityError || (quantityRequired ? "Enter a valid quantity." : undefined)}>
             <input type="number" step="any" inputMode="decimal" required value={quantity} onChange={e => {
               setQuantity(e.target.value);
               setQuantityRequired(false);
             }} /></Field>
-          <Field label="Remarks"><textarea rows={3} maxLength={2000} value={remarks} onChange={e => setRemarks(e.target.value)} /></Field>
+          <Field label="Remarks"><textarea rows={entry ? 3 : 2} maxLength={2000} value={remarks} onChange={e => setRemarks(e.target.value)} /></Field>
         </fieldset>
         {error && <p className="form-error" role="alert">{error}</p>}
       </div>

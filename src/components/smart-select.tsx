@@ -211,7 +211,8 @@ export const SmartSelect = forwardRef<HTMLSelectElement, SelectProps>(function S
               aria-disabled={choice.disabled}
               className={`smart-select-option${index === active ? " is-active" : ""}`}
               onPointerMove={() => setActive(index)}
-              onPointerDown={(event) => event.preventDefault()}
+              // Keep focus during mouse selection. Cancelling touch pointerdown suppresses WebKit's click.
+              onMouseDown={(event) => event.preventDefault()}
               onClick={() => { if (!choice.disabled) choose(choice.value); }}
             ><span>{choice.label}</span>{choice.value === selectRef.current?.value && <Check size={15} aria-hidden="true" />}</div>)}
             {!filtered.length && <p className="smart-select-empty">No matching options</p>}

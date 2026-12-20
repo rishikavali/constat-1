@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+test.use({ hasTouch: true });
+
 test("project, filter and form selectors work on desktop and mobile", async ({ page }) => {
   await page.goto("/demo-login");
   await page.getByRole("button", { name: "Explore as Super Admin" }).click();
@@ -45,4 +47,9 @@ test("project, filter and form selectors work on desktop and mobile", async ({ p
   await page.keyboard.press("Escape");
   await expect(dialog).toBeVisible();
   await expect(machine).toBeFocused();
+  await machine.tap();
+  const choices = dialog.getByRole("listbox", { name: /^Machine/ });
+  await choices.getByRole("option", { name: "Excavator 01", exact: true }).tap();
+  await expect(choices).toHaveCount(0);
+  await expect(machine).toHaveValue("machine-1");
 });
