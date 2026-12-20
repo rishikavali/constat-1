@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import type { Database } from "../../src/lib/supabase/database.types";
 import { displayDate, shiftDay, today } from "../../src/lib/format";
 import { login, setReportingPreset } from "./helpers";
-import { createLocalOwnerFixture } from "./local-owner-fixture";
+import { createConfirmedLocalUser, createLocalOwnerFixture } from "./local-owner-fixture";
 
 test("duplicate issue assignees show visible usernames and save the chosen ID", async ({ page, browser }) => {
   const { admin, email, password, organizationId, siteId } = await createLocalOwnerFixture(page, "Issue owner");
@@ -18,7 +18,7 @@ test("duplicate issue assignees show visible usernames and save the chosen ID", 
     expect((await admin.from("employee_invitations").insert({
       organization_id: organizationId, invitee_email: staffEmail, expires_at: new Date(Date.now() + 86400000).toISOString(),
     })).error).toBeNull();
-    const staff = await admin.auth.admin.createUser({ email: staffEmail, password, email_confirm: true,
+    const staff = await createConfirmedLocalUser(admin, { email: staffEmail, password,
       user_metadata: { full_name: "Sam Rao", username } });
     expect(staff.error).toBeNull();
     const id = staff.data.user!.id;

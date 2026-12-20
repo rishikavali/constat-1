@@ -6,7 +6,7 @@ import { displayDate, shiftDay, today } from "../../src/lib/format";
 import type { Database } from "../../src/lib/models";
 import type { Database as SupabaseDatabase } from "../../src/lib/supabase/database.types";
 import { login } from "./helpers";
-import { createLocalOwnerFixture } from "./local-owner-fixture";
+import { createConfirmedLocalUser, createLocalOwnerFixture } from "./local-owner-fixture";
 
 async function demo(page: Page, role: "Super Admin" | "Employee" = "Super Admin") {
   await page.goto("/demo-login");
@@ -160,8 +160,8 @@ test("daily report PDF uses the chosen site day and permitted sections", async (
   expect((await admin.from("employee_invitations").insert({
     organization_id: organizationId, invitee_email: staffEmail, expires_at: new Date(Date.now() + 86_400_000).toISOString(),
   })).error).toBeNull();
-  const staff = await admin.auth.admin.createUser({
-    email: staffEmail, password, email_confirm: true,
+  const staff = await createConfirmedLocalUser(admin, {
+    email: staffEmail, password,
     user_metadata: { full_name: "Daily PDF QA employee", username: `pdf_${staffId.replaceAll("-", "")}` },
   });
   expect(staff.error).toBeNull();

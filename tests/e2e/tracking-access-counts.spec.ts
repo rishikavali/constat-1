@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import { setTrackingPermission, trackingPermissionControl } from "./helpers";
-import { createLocalOwnerFixture } from "./local-owner-fixture";
+import { createConfirmedLocalUser, createLocalOwnerFixture } from "./local-owner-fixture";
 
 test("Project access reflects saved Co-admin grants and register changes without a reload", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -14,8 +14,8 @@ test("Project access reflects saved Co-admin grants and register changes without
   expect((await admin.from("employee_invitations").insert({
     organization_id: organizationId, invitee_email: staffEmail, expires_at: new Date(Date.now() + 86_400_000).toISOString(),
   })).error).toBeNull();
-  const staff = await admin.auth.admin.createUser({
-    email: staffEmail, password, email_confirm: true,
+  const staff = await createConfirmedLocalUser(admin, {
+    email: staffEmail, password,
     user_metadata: { full_name: "QA Co-admin", username: `qa_${staffId.replaceAll("-", "")}` },
   });
   expect(staff.error).toBeNull();

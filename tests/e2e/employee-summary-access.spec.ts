@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { businessDay } from "../../src/lib/entry-edit-window";
 import { displayDate, shiftDay } from "../../src/lib/format";
 import type { Database } from "../../src/lib/supabase/database.types";
-import { createLocalOwnerFixture, seedLocalLegacyStartDate } from "./local-owner-fixture";
+import { createConfirmedLocalUser, createLocalOwnerFixture, seedLocalLegacyStartDate } from "./local-owner-fixture";
 
 async function signIn(page: Page, email: string, password: string) {
   await page.goto("/login");
@@ -70,8 +70,8 @@ test("registered Employees use the selected day's permitted data and only a Supe
   await expect(codeInput).toHaveValue(/^[a-f\d-]{36}$/i);
   const code = await codeInput.inputValue();
   await invitation.locator("form").getByRole("button", { name: "Close", exact: true }).click();
-  const worker = await admin.auth.admin.createUser({
-    email: workerEmail, password, email_confirm: true,
+  const worker = await createConfirmedLocalUser(admin, {
+    email: workerEmail, password,
     user_metadata: { full_name: "Summary QA Employee", username: `summary_${crypto.randomUUID().replaceAll("-", "")}`.slice(0, 40) },
   });
   expect(worker.error).toBeNull();

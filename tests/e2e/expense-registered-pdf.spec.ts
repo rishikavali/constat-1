@@ -4,7 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { displayDate } from "../../src/lib/format";
 import type { Database } from "../../src/lib/supabase/database.types";
 import { PRIVATE_MEDIA_BUCKET } from "../../src/lib/supabase/media";
-import { createLocalOwnerFixture } from "./local-owner-fixture";
+import { createConfirmedLocalUser, createLocalOwnerFixture } from "./local-owner-fixture";
 
 function testBill() {
   const content = "BT /F1 16 Tf 36 150 Td (ConStat QA expense bill) Tj ET";
@@ -156,7 +156,7 @@ test("registered PDF bills persist, preview inline, retry and require the site's
     organization_id: owner.organizationId, invitee_email: readerEmail,
     expires_at: new Date(Date.now() + 86400000).toISOString(),
   })).error).toBeNull();
-  const reader = await owner.admin.auth.admin.createUser({ email: readerEmail, password: readerPassword, email_confirm: true,
+  const reader = await createConfirmedLocalUser(owner.admin, { email: readerEmail, password: readerPassword,
     user_metadata: { full_name: "Expense PDF restricted reader" } });
   expect(reader.error).toBeNull();
   const readerId = reader.data.user!.id;

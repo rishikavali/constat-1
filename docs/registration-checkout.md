@@ -17,7 +17,10 @@ Pricing plan and value-block Register buttons open `/subscribe`. Ordinary
    cannot unlock signup. Fresh API verification works without waiting for a webhook.
 4. `/signup/paid` locks the email to the paid reservation. Only now can the
    backend create the reserved Auth identity, unconfirmed, with server-owned
-   registration metadata. Supabase's existing confirmation flow verifies the email.
+   registration metadata. Auth sets this metadata after the initial insert.
+   The deferred guard reads the final user row before commit. A rejected signup
+   also rolls back the profile and actor-history triggers. Email confirmation
+   happens in a separate transaction.
 5. `/subscribe/complete` authenticates the confirmed account and rechecks payment.
    One atomic database RPC creates its company and paid-required site, then calls
    the existing charge recovery/settlement RPC. Replay returns the same workspace.
@@ -35,8 +38,9 @@ Staging enables Test Mode only. No Live Mode setting is enabled by this change.
   created subscription; its UUIDs and email are immutable.
 - Payment pending: keep signup and project access locked; poll fresh GET evidence
   or use Check payment status. Do not treat an authorization as a paid month.
-- Account creation uncertainty: the durable account-start marker prevents a
-  second account creation. Resume confirmation for that exact Auth ID or contact support.
+- If account creation fails, resume the original paid reservation. After a fresh
+  payment check, signup retries the reserved Auth ID or recovers that same user
+  if creation already succeeded. No additional subscription is needed.
 - Confirmation email delivery failure: retain the paid reservation and resend
   confirmation, without another payment or account.
 - Lost registration cookie before account creation, uncertain provider binding,
@@ -50,6 +54,9 @@ Staging enables Test Mode only. No Live Mode setting is enabled by this change.
 - `npm run typecheck`, `npm run lint`, `npm test`.
 - `npm run build -- --webpack`.
 - `tests/registration-*.test.ts`: payment, HTTP/Auth, session, and signed webhook gates.
+- `npm run test:e2e -- tests/e2e/registration-auth.spec.ts --workers=1` uses
+  disposable local Supabase with `auth.email.enable_confirmations = true` and
+  the local environment variables from CI. Only payment evidence is simulated.
 - `supabase/tests/registration_checkout.test.sql`: rollback-only database integration
   test using generated synthetic identities. Exercises actual grants, service-only
   RPCs, duplicate prevention, rejected evidence, email confirmation, atomic claim,

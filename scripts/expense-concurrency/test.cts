@@ -50,9 +50,10 @@ async function fixture() {
     const password = `Qa1${randomUUID().slice(0, 8)}!`;
     checked(await admin.from("employee_invitations").insert({ organization_id: company.id, invitee_email: email,
       expires_at: new Date(Date.now() + 86400000).toISOString() }));
-    const { user } = checked(await admin.auth.admin.createUser({ email, password, email_confirm: true,
+    const { user } = checked(await admin.auth.admin.createUser({ email, password,
       user_metadata: { full_name: `QA ${name} Supervisor`, username: `expense_${name.toLowerCase()}_${suffix}` } }));
     assert(user);
+    checked(await admin.auth.admin.updateUserById(user.id, { email_confirm: true }));
     checked(await admin.from("organization_memberships").insert({ organization_id: company.id, profile_id: user.id,
       role, status: "approved", approved_at: new Date().toISOString() }));
     return { id: user.id, email, password };

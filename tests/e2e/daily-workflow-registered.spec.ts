@@ -6,7 +6,7 @@ import { displayDate, shiftDay } from "../../src/lib/format";
 import type { Database } from "../../src/lib/supabase/database.types";
 import { WORK_QUANTITY, WORK_REMARKS, WORK_REMOVED } from "../../src/lib/work-sheet";
 import { login } from "./helpers";
-import { createLocalOwnerFixture } from "./local-owner-fixture";
+import { createConfirmedLocalUser, createLocalOwnerFixture } from "./local-owner-fixture";
 
 const reportPreview = (page: Page) => page.getByRole("region", { name: "Report preview" });
 const previewValue = (page: Page, label: string) => reportPreview(page).locator("dl > div")
@@ -94,8 +94,8 @@ test("an Employee records a complete day and its registers, summaries and permit
     target_email: workerEmail, target_organization_id: organizationId,
   });
   expect(invite.error).toBeNull();
-  const identity = await admin.auth.admin.createUser({
-    email: workerEmail, password, email_confirm: true, user_metadata: { full_name: "Daily workflow Employee" },
+  const identity = await createConfirmedLocalUser(admin, {
+    email: workerEmail, password, user_metadata: { full_name: "Daily workflow Employee" },
   });
   expect(identity.error).toBeNull();
   const workerId = identity.data.user!.id;

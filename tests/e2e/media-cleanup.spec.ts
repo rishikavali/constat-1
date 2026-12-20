@@ -1,3 +1,4 @@
+import { createConfirmedLocalUser } from "./local-owner-fixture";
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
@@ -46,16 +47,14 @@ test("private Storage cleanup follows record detachment and uploader ownership",
       expires_at: new Date(Date.now() + 86400000).toISOString(),
     })).error).toBeNull();
   }
-  const uploaderUser = await admin.auth.admin.createUser({
+  const uploaderUser = await createConfirmedLocalUser(admin, {
     email: uploaderEmail,
     password,
-    email_confirm: true,
     user_metadata: { full_name: "Media Owner", username: `owner_${suffix}`.slice(0, 40) },
   });
-  const editorUser = await admin.auth.admin.createUser({
+  const editorUser = await createConfirmedLocalUser(admin, {
     email: editorEmail,
     password,
-    email_confirm: true,
     user_metadata: { full_name: "Media Editor", username: `editor_${suffix}`.slice(0, 40) },
   });
   expect(uploaderUser.error).toBeNull();

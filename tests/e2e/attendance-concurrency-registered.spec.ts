@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { businessDay } from "../../src/lib/entry-edit-window";
 import type { Database } from "../../src/lib/supabase/database.types";
-import { createLocalOwnerFixture } from "./local-owner-fixture";
+import { createConfirmedLocalUser, createLocalOwnerFixture } from "./local-owner-fixture";
 
 const employees = ["First QA engineer", "Second QA engineer"];
 const guardedSave = "/rest/v1/rpc/save_web_technical_attendance_day";
@@ -188,8 +188,8 @@ test("Clear day keeps a stale draft and replay leaves new marks intact", async (
     expect((await admin.from("employee_invitations").insert({
       organization_id: organizationId, invitee_email: email, expires_at: new Date(Date.now() + 86400000).toISOString(),
     })).error).toBeNull();
-    const account = await admin.auth.admin.createUser({
-      email, password, email_confirm: true,
+    const account = await createConfirmedLocalUser(admin, {
+      email, password,
       user_metadata: { full_name: "QA Attendance Writer", username: "att_" + id.replaceAll("-", "") },
     });
     expect(account.error).toBeNull();

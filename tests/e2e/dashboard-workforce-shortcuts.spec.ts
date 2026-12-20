@@ -6,7 +6,7 @@ import { businessDay } from "../../src/lib/entry-edit-window";
 import { displayDate, shiftDay } from "../../src/lib/format";
 import type { Database } from "../../src/lib/supabase/database.types";
 import { login, setReportingPreset } from "./helpers";
-import { createLocalOwnerFixture, seedLocalLegacyStartDate } from "./local-owner-fixture";
+import { createConfirmedLocalUser, createLocalOwnerFixture, seedLocalLegacyStartDate } from "./local-owner-fixture";
 
 test("saved attendance returns to the originating Dashboard or register", async ({ page }, info) => {
   expect(new URL(info.project.use.baseURL!).hostname).toMatch(/^(localhost|127\.0\.0\.1)$/);
@@ -271,7 +271,7 @@ test("Dashboard workforce shortcuts keep the selected site's day and permissions
   const staffEmail = `workforce-shortcuts-${crypto.randomUUID()}@example.test`;
   const invite = await owner.rpc("create_employee_invitation", { target_email: staffEmail, target_organization_id: organizationId });
   expect(invite.error).toBeNull();
-  const staff = await admin.auth.admin.createUser({ email: staffEmail, password, email_confirm: true, user_metadata: { full_name: "Workforce QA viewer" } });
+  const staff = await createConfirmedLocalUser(admin, { email: staffEmail, password, user_metadata: { full_name: "Workforce QA viewer" } });
   expect(staff.error).toBeNull();
   const viewer = client();
   expect((await viewer.auth.signInWithPassword({ email: staffEmail, password })).error).toBeNull();

@@ -34,7 +34,10 @@ jobs:
         with:
           version: latest
       - run: npm ci
-      - run: supabase start -x studio,analytics,vector,imgproxy,edge-runtime
+      - name: Start disposable Supabase with email confirmation
+        run: |
+          sed -i '/^\[auth.email\]/,/^\[/s/^enable_confirmations = false$/enable_confirmations = true/' supabase/config.toml
+          supabase start -x studio,analytics,vector,imgproxy,edge-runtime
       - name: Provide disposable local settings
         run: |
           set -euo pipefail
@@ -47,6 +50,8 @@ jobs:
             echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
             echo "PLAYWRIGHT_TEST_BASE_URL=http://127.0.0.1:3000"
           } >> "$GITHUB_ENV"
+      - name: Registration through local Supabase Auth
+        run: npm run test:e2e -- tests/e2e/registration-auth.spec.ts --workers=1
       - name: Employee tracking access assertions
         run: |
           docker cp supabase/tests supabase_db_constat-1:/tmp/constat-tests

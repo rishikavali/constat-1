@@ -55,10 +55,12 @@ export async function makeFixture(stack = localStack(), label = "Mobile QA") {
       organization_id: company.id, invitee_email: email, expires_at: new Date(Date.now() + 86400000).toISOString(),
     }));
     const created = await admin.auth.admin.createUser({
-      email, password, email_confirm: true, user_metadata: { full_name: name, username: "mobile_" + id.replaceAll("-", "") },
+      email, password, user_metadata: { full_name: name, username: "mobile_" + id.replaceAll("-", "") },
     });
     if (created.error) throw new Error(created.error.message);
     const user = created.data.user;
+    const confirmed = await admin.auth.admin.updateUserById(user.id, { email_confirm: true });
+    if (confirmed.error) throw new Error(confirmed.error.message);
     checked(await admin.from("organization_memberships").insert({
       organization_id: company.id, profile_id: user.id, role, status: "approved",
       can_view_summaries: coAdmin, approved_at: new Date().toISOString(),

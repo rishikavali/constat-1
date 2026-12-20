@@ -1,7 +1,17 @@
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type AdminUserAttributes, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { localDatabaseContainer, requireDisposableLocalTarget } from "./disposable-local-target";
+
+/** Invited fixture accounts must commit unconfirmed before simulating email verification. */
+export async function createConfirmedLocalUser(
+  admin: Pick<SupabaseClient, "auth">,
+  attributes: Omit<AdminUserAttributes, "email_confirm">,
+) {
+  const created = await admin.auth.admin.createUser(attributes);
+  if (created.error) return created;
+  return admin.auth.admin.updateUserById(created.data.user.id, { email_confirm: true });
+}
 
 /** Simulate an existing free site created before paid-start enforcement.
  * The current schema intentionally clears start_date on every new insert. */
@@ -32,8 +42,8 @@ export async function createLocalOwnerFixture(page: Page, label: string, credent
     organization_id: organizationId, invitee_email: email,
     expires_at: new Date(Date.now() + 86400000).toISOString(),
   })).error).toBeNull();
-  const owner = await admin.auth.admin.createUser({
-    email, password, email_confirm: true,
+  const owner = await createConfirmedLocalUser(admin, {
+    email, password,
     user_metadata: { full_name: label, username: `qa_${suffix.replaceAll("-", "")}`.slice(0, 40) },
   });
   expect(owner.error).toBeNull();

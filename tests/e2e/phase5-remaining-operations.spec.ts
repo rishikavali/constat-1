@@ -5,7 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 import type { Database } from "../../src/lib/supabase/database.types";
 import { addWorkItem, login, openWorkEntry } from "./helpers";
 import { createLegacyLocalProject } from "./legacy-project-fixture";
-import { createLocalOwnerFixture } from "./local-owner-fixture";
+import { createConfirmedLocalUser, createLocalOwnerFixture } from "./local-owner-fixture";
 
 const localSupabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const localServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
@@ -328,10 +328,9 @@ test("remaining Phase 5 operations are cloud-backed, isolated, recoverable and r
     invitee_email: employeeEmail,
     expires_at: new Date(Date.now() + 86_400_000).toISOString(),
   })).error).toBeNull();
-  const employee = await admin.auth.admin.createUser({
+  const employee = await createConfirmedLocalUser(admin, {
     email: employeeEmail,
     password,
-    email_confirm: true,
     user_metadata: {
       full_name: "Phase Five Operations Employee",
       username: `operations_employee_${suffix.replace("-", "_")}`.slice(0, 40),

@@ -5,7 +5,7 @@ import { businessDay } from "../../src/lib/entry-edit-window";
 import { displayDate, shiftDay } from "../../src/lib/format";
 import type { Database } from "../../src/lib/supabase/database.types";
 import { login } from "./helpers";
-import { createLocalOwnerFixture } from "./local-owner-fixture";
+import { createConfirmedLocalUser, createLocalOwnerFixture } from "./local-owner-fixture";
 
 const diary = "/daily-work-notes?period=All+time";
 const createIssue = (page: Page) => page.getByRole("button", { name: "Create issue from this note", exact: true });
@@ -99,7 +99,7 @@ test("the issue grant and employee recording window are independent of Work Diar
   expect((await admin.from("employee_invitations").insert({
     organization_id: organizationId, invitee_email: workerEmail, expires_at: new Date(Date.now() + 86400000).toISOString(),
   })).error).toBeNull();
-  const worker = await admin.auth.admin.createUser({ email: workerEmail, password, email_confirm: true,
+  const worker = await createConfirmedLocalUser(admin, { email: workerEmail, password,
     user_metadata: { full_name: "Diary QA Employee" } });
   expect(worker.error).toBeNull();
   const workerId = worker.data.user!.id;

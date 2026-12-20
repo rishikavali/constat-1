@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "../../src/lib/supabase/database.types";
-import { createLocalOwnerFixture } from "./local-owner-fixture";
+import { createConfirmedLocalUser, createLocalOwnerFixture } from "./local-owner-fixture";
 
 test("registered employee categories keep separate view and edit grants", async ({ page, browser }) => {
   const { admin, email, password, organizationId, siteId } = await createLocalOwnerFixture(page, "Workforce access QA");
@@ -24,8 +24,8 @@ test("registered employee categories keep separate view and edit grants", async 
     organization_id: organizationId, invitee_email: employeeEmail,
     expires_at: new Date(Date.now() + 86_400_000).toISOString(),
   })).error).toBeNull();
-  const employee = await admin.auth.admin.createUser({
-    email: employeeEmail, password, email_confirm: true,
+  const employee = await createConfirmedLocalUser(admin, {
+    email: employeeEmail, password,
     user_metadata: { full_name: "Workforce QA employee", username: `workforce_${suffix.replaceAll("-", "")}`.slice(0, 40) },
   });
   expect(employee.error).toBeNull();
