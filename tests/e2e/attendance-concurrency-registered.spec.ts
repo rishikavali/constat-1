@@ -28,7 +28,12 @@ async function attendanceFixture(page: Page, date = businessDay()) {
     writer?: { email: string; password: string };
   };
   if (hosted) {
-    expect(process.env.PLAYWRIGHT_TEST_BASE_URL).toBe("https://constat-staging-app.vercel.app");
+    // Check the target independently before sending hosted fixture credentials.
+    const origin = process.env.EXPO_PUBLIC_CONSTAT_WEBSITE_ORIGIN?.trim().replace(/\/+$/, "");
+    if (!origin?.startsWith("https://") || new URL(origin).origin !== origin) {
+      throw new Error("Set EXPO_PUBLIC_CONSTAT_WEBSITE_ORIGIN to the trusted staging HTTPS origin.");
+    }
+    expect(process.env.PLAYWRIGHT_TEST_BASE_URL).toBe(origin);
     expect(supabaseUrl).toBe("https://ckyhjqyswmswewmkwcnb.supabase.co");
     if (mobileBase) expect(mobileBase).toBe(supabaseUrl + "/functions/v1/constat-mobile");
     expect(hosted.email).toMatch(/^constat-attendance-qa-[0-9a-f-]+@example\.test$/);

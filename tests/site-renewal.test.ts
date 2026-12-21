@@ -27,7 +27,7 @@ it("shows prepaid dates separately and never uses them to extend current access"
   expect(()=>renewalState({...value,nextPeriodEnd:value.nextPeriodStart},site)).toThrow();
   expect(prepaidCoverageMessage(state)).toBeNull();
 });
-const request = (body: object, origin = "https://constat-staging-app.vercel.app") => POST(new NextRequest(`https://constat-staging-app.vercel.app/api/sites/${site}/renew`, {
+const request = (body: object, origin = "https://staging.example.test") => POST(new NextRequest(`https://staging.example.test/api/sites/${site}/renew`, {
   method: "POST", headers: { origin, "Content-Type": "application/json" }, body: JSON.stringify(body),
 }), { params: Promise.resolve({ projectId: site }) });
 beforeEach(() => {

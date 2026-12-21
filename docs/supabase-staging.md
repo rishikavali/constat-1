@@ -1,5 +1,13 @@
 # ConStat Supabase staging
 
+Use the approved staging HTTPS origin for Auth, the Razorpay Test Mode
+`/api/razorpay/test-webhook` endpoint and the [lifecycle worker](site-lifecycle.md).
+Restore the [daily reconciliation trigger](razorpay-test-entitlements.md#cloudflare-staging-reconciliation)
+separately during Cloudflare staging setup.
+For hosted attendance QA, set `PLAYWRIGHT_TEST_BASE_URL` to match the trusted
+`EXPO_PUBLIC_CONSTAT_WEBSITE_ORIGIN` used by mobile. Earlier deployment URLs
+below are historical evidence only.
+
 ## Project and deployment boundary
 
 The confirmed staging project is `constat-staging`, reference
@@ -7,7 +15,7 @@ The confirmed staging project is `constat-staging`, reference
 `supabase/.temp/project-ref`; it does not authorize a migration push. The first nine
 reviewed migrations through the company-billing settlement foundation were
 applied to staging on 2026-09-26. A linked dry run then showed no pending
-migration, seed, or custom role. A separate staging app is deployed at
+migration, seed, or custom role. The staging app at that checkpoint was deployed at
 `https://constat-staging-app.vercel.app`.
 The tenth evidence-only Test Mode backend migration was applied on 2026-09-28,
 followed by its app rollout through the existing staging Git integration.
@@ -49,8 +57,8 @@ The matching app commit `7223917` reached Ready on the existing staging alias.
 An authenticated CLI-triggered `/api/razorpay/test-reconcile` run returned 200
 on 2026-09-29; both existing links recorded successful checks. North's one
 entitlement/receipt and paid dates, all free access, and the pending site's locked
-state remained unchanged. Daily scheduling stays enabled at 03:00 UTC; a future
-scheduled invocation is not yet evidenced by that manual run. Live remains off.
+state remained unchanged. Daily scheduling was enabled at 03:00 UTC at that
+checkpoint. The manual run did not verify a scheduled invocation. Live remains off.
 See the [rollout evidence and consolidated session](production-release.md).
 
 Always preview the pending migration list with:

@@ -35,7 +35,7 @@ const pages = {
     paragraphs: [
       "Registered accounts use Supabase authentication. ConStat stores profiles, company and project memberships, operational records, uploaded site photos and audit records to provide access and site reporting. Photos are held in private, project-scoped storage.",
       "Razorpay handles payment authorization. ConStat stores subscription, payment and invoice identifiers, verified amounts and billing periods; it does not store your card number, CVV or UPI PIN. Never send those details to support.",
-      "Vercel hosts the staging application and Supabase provides its database, authentication and private media. Authentication cookies maintain your session. The isolated local demo stores its demonstration records in your browser.",
+      "Supabase provides the staging application’s database, authentication and private media storage. Authentication cookies maintain your session. The isolated local demo stores its demonstration records in your browser.",
       "Before production, the owner must publish a privacy contact, retention and deletion schedule, applicable processing locations, rights/request procedure and approved final privacy notice. No retention duration or privacy guarantee is implied by this draft.",
     ],
   },

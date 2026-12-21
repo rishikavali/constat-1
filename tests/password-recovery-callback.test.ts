@@ -5,7 +5,7 @@ const m = vi.hoisted(() => ({ exchange: vi.fn(), verify: vi.fn(), claims: vi.fn(
 vi.mock("@supabase/ssr", () => ({ createServerClient: () => ({ auth: { exchangeCodeForSession: m.exchange, verifyOtp: m.verify, getClaims: m.claims } }) }));
 import { GET } from "@/app/auth/callback/route";
 import { RECOVERY_COOKIE, validRecovery } from "@/lib/password-recovery";
-const origin = "https://constat-staging-app.vercel.app";
+const origin = "https://staging.example.test";
 const user = { id: "fixture", updated_at: "2026-10-16T00:00:00Z" };
 beforeEach(() => {
   vi.clearAllMocks(); vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test-secret");

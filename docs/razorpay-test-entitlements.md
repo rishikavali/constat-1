@@ -153,20 +153,33 @@ The service-only management table stores cancellation actor/state and bounded
 invoice-scan progress. Each check handles at most ten invoices, including old
 payments to detect missed refunds. A three-minute UUID lease fences the cursor;
 partial failure repeats the page safely. Expired leases permit crash recovery.
-The optional `GET /api/razorpay/test-reconcile` worker takes up to three due links
-and requires a separate 32+-character bearer secret and explicit server flag.
-It is **disabled by default; no hosted schedule or monitoring is configured**.
-The local `vercel.json` prepares daily staging catch-up at 03:00 UTC; deployment
-must set `CRON_SECRET` to the same separate reconciliation secret. This matches
-the current staging Hobby limit, not an acceptable production recovery SLA.
-Production needs an adequately frequent scheduler, capacity/latency monitoring,
-alerts for persistent errors and uncertain cancellations/reservations.
 
 Both new tables have RLS and no browser privileges. Service role has SELECT
 only, with mutations through fixed-empty-search-path RPCs. Audit snapshots
 record material management changes and recovery insertions; cancellation actor
 is in the record, while service-driven audit actor IDs may be null. No raw
 provider payload, contact, instrument, signature or secret is stored.
+
+### Cloudflare staging reconciliation
+
+This checkout has no trigger for missed-webhook recovery. The separate
+Supabase lifecycle job only expires paused sites. During Cloudflare staging
+setup, check for any remaining external scheduler before enabling one trigger.
+
+1. Restore `0 3 * * *` (daily at 03:00 UTC). Send
+   `GET <staging-origin>/api/razorpay/test-reconcile` over HTTPS.
+2. Send `Authorization: Bearer <RAZORPAY_TEST_RECONCILE_SECRET>` with the same
+   dedicated server-side secret (at least 32 characters) on both ends. The
+   handler does not read `CRON_SECRET`. Never use a webhook or API key here.
+3. Set `RAZORPAY_TEST_RECONCILE_ENABLED`, `RAZORPAY_TEST_ENTITLEMENTS_ENABLED`
+   and `RAZORPAY_TEST_SITE_BILLING_ENABLED` to `true` on the staging server.
+   Verify the Test Mode keys, site plan and staging Supabase backend credentials.
+4. Confirm a scheduled HTTP 200 with `failed: 0` and monitor subsequent runs.
+   Each invocation checks up to three due links. An authenticated manual
+   request alone does not verify scheduling.
+
+Production needs an adequately frequent scheduler, capacity/latency monitoring,
+alerts for persistent errors and uncertain cancellations/reservations.
 
 ## Validation and limitations
 

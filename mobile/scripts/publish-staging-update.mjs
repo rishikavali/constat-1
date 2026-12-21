@@ -13,6 +13,7 @@ const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !ke
 Object.assign(env, {
   CONSTAT_APP_VARIANT: "staging",
   EXPO_NO_DOTENV: "1",
+  EXPO_PUBLIC_CONSTAT_WEBSITE_ORIGIN: process.env.EXPO_PUBLIC_CONSTAT_WEBSITE_ORIGIN ?? "",
   EXPO_PUBLIC_CONSTAT_API_URL: staging.apiUrl,
 });
 

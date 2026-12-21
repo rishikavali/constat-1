@@ -5,7 +5,7 @@ vi.mock("@/lib/razorpay/test-auth", () => ({ authenticatedCompanyAdmin: m.auth }
 vi.mock("@/lib/site-completion-server", () => ({ completeSite: m.complete }));
 import { POST } from "../src/app/api/sites/[projectId]/complete/route";
 const site = "91499a0b-1f64-4483-9155-4947930bc13a", company = "267656d7-80f8-4793-9c8b-61d2f5b26056";
-const request = (body: object, origin="https://constat-staging-app.vercel.app") => POST(new NextRequest(`https://constat-staging-app.vercel.app/api/sites/${site}/complete`, {
+const request = (body: object, origin="https://staging.example.test") => POST(new NextRequest(`https://staging.example.test/api/sites/${site}/complete`, {
   method:"POST", headers: { origin, "Content-Type":"application/json" }, body:JSON.stringify(body),
 }), { params:Promise.resolve({projectId:site}) });
 beforeEach(() => {

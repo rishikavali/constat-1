@@ -28,6 +28,4 @@ RAZORPAY_TEST_WEBHOOK_ENABLED=false
 RAZORPAY_TEST_ENTITLEMENTS_ENABLED=false
 RAZORPAY_TEST_SITE_BILLING_ENABLED=false
 RAZORPAY_TEST_RECONCILE_ENABLED=false
-# Test cron remains unavailable in production, even if vercel.json is reused.
-CRON_SECRET=
 # Do not reuse Test Mode webhook or scheduler secrets for Live Mode.

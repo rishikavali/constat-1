@@ -221,11 +221,4 @@ language sql stable security definer set search_path='' as $$
 $$;
 revoke all on function public.authorize_site_lifecycle_worker(text) from public,anon,authenticated;
 grant execute on function public.authorize_site_lifecycle_worker(text) to service_role;
-select cron.schedule('constat-staging-site-lifecycle','* * * * *',$job$
-  select net.http_post(
-    url:='https://constat-staging-app.vercel.app/api/sites/lifecycle-expiry',
-    headers:=jsonb_build_object('Content-Type','application/json','Authorization','Bearer '||
-      (select decrypted_secret from vault.decrypted_secrets where name='constat_lifecycle_worker')),
-    body:='{}'::jsonb,timeout_milliseconds:=55000)
-  where private.payment_mode()='test' and exists(select 1 from public.due_site_subscription_holds());
-$job$);
+-- Migration 20261221000000 installs the job, which reads the origin at run time.

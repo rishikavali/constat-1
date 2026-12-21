@@ -176,18 +176,18 @@ describe("same-origin authentication redirects", () => {
   it("rejects an existing cookie after Auth no longer has the user", async () => {
     authState.user = null;
     authState.setCookie = true;
-    const protectedPage = await updateSession(new NextRequest("https://constat-staging-app.vercel.app/dashboard"));
-    const loginPage = await updateSession(new NextRequest("https://constat-staging-app.vercel.app/login"));
+    const protectedPage = await updateSession(new NextRequest("https://staging.example.test/dashboard"));
+    const loginPage = await updateSession(new NextRequest("https://staging.example.test/login"));
 
-    expect(protectedPage.headers.get("location")).toBe("https://constat-staging-app.vercel.app/login?next=%2Fdashboard");
+    expect(protectedPage.headers.get("location")).toBe("https://staging.example.test/login?next=%2Fdashboard");
     expect(loginPage.headers.get("location")).toBeNull();
   });
 });
 
 it("lets only the exact lifecycle worker path authenticate itself", async () => {
   authState.user = null;
-  const worker = await updateSession(new NextRequest("https://constat-staging-app.vercel.app/api/sites/lifecycle-expiry"));
+  const worker = await updateSession(new NextRequest("https://staging.example.test/api/sites/lifecycle-expiry"));
   expect(worker.headers.get("location")).toBeNull();
-  const browser = await updateSession(new NextRequest("https://constat-staging-app.vercel.app/api/sites/example/renew"));
+  const browser = await updateSession(new NextRequest("https://staging.example.test/api/sites/example/renew"));
   expect(browser.headers.get("location")).toContain("/login?");
 });

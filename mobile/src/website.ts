@@ -4,8 +4,15 @@ import { apiUrl } from "./client";
 
 export function stagingWebsiteUrl(path?: string) {
   if (!path?.startsWith("/") || apiUrl !== staging.apiUrl) return;
-  const url = new URL(path, staging.websiteOrigin);
-  if (url.origin === staging.websiteOrigin) return url.href;
+  const origin = process.env.EXPO_PUBLIC_CONSTAT_WEBSITE_ORIGIN?.trim().replace(/\/+$/, "");
+  if (!origin?.startsWith("https://") || path.startsWith("//") || path.includes("\\")) return;
+  try {
+    const url = new URL(path, origin);
+    if (url.origin === origin && !url.username && !url.password) return url.href;
+  } catch {
+    // Leave optional website actions hidden for invalid staging configuration.
+    return;
+  }
 }
 
 export function openWebsite(url: string) {

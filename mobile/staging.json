@@ -2,7 +2,6 @@
   "supabaseOrigin": "https://ckyhjqyswmswewmkwcnb.supabase.co",
   "functionName": "constat-mobile",
   "apiUrl": "https://ckyhjqyswmswewmkwcnb.supabase.co/functions/v1/constat-mobile",
-  "websiteOrigin": "https://constat-staging-app.vercel.app",
   "applicationId": "com.constat.field.staging",
   "easOwner": "rishikavali",
   "easProjectId": "1e16d0fe-c386-4da2-8eb5-e5d458891ef5",

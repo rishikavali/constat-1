@@ -10,7 +10,7 @@ const user = { id: "owner", email: "fixture@example.test", updated_at: "2026-10-
 const secret = "disposable-test-key";
 const password = "ExampleOnly123";
 const payload = { mode: "change", currentPassword: "OldExample123", password, confirmPassword: password };
-const origin = "https://constat-staging-app.vercel.app";
+const origin = "https://staging.example.test";
 function request(body: unknown = payload, cookie = "", requestOrigin = origin) {
   return new NextRequest(`${origin}/api/account/password`, { method: "POST", headers: { origin: requestOrigin, "Content-Type": "application/json", cookie }, body: JSON.stringify(body) });
 }

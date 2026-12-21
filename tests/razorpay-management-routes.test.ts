@@ -57,6 +57,18 @@ describe("site management authorization boundary", () => {
 describe("scheduler boundary", () => {
   const cron = (authorization?: string) => new NextRequest("https://staging.example.test/api/razorpay/test-reconcile", { headers: authorization ? { authorization } : {} });
   const secret = "local-unit-only-not-a-credential-fixture";
+  it("requires at least 32 characters and accepts the dedicated bearer alone", async () => {
+    vi.stubEnv("RAZORPAY_TEST_RECONCILE_ENABLED", "true");
+    vi.stubEnv("RAZORPAY_TEST_RECONCILE_SECRET", secret.slice(0, 31));
+    expect((await GET(cron(`Bearer ${secret.slice(0, 31)}`))).status).toBe(404);
+    expect(m.due).not.toHaveBeenCalled();
+
+    vi.stubEnv("RAZORPAY_TEST_RECONCILE_SECRET", secret.slice(0, 32));
+    m.due.mockResolvedValue([]);
+    const response = await GET(cron(`Bearer ${secret.slice(0, 32)}`));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ checked: 0, failed: 0 });
+  });
   it("defaults off and cannot substitute a browser session for scheduler authentication", async () => {
     vi.stubEnv("RAZORPAY_TEST_RECONCILE_ENABLED", "false"); expect((await GET(cron())).status).toBe(404);
     vi.stubEnv("RAZORPAY_TEST_RECONCILE_ENABLED", "true"); vi.stubEnv("RAZORPAY_TEST_RECONCILE_SECRET", secret);
