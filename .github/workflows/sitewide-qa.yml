@@ -97,4 +97,4 @@ jobs:
         run: |
           test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN" || exit 1
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA" || exit 0
-          npx --no-install wrangler deploy --minify --message "GitHub main $GITHUB_SHA"
+          npx --no-install wrangler deploy --minify --message "$GITHUB_SHA"

@@ -35,7 +35,7 @@ the repository variable `CONSTAT_STAGING_DEPLOY=true`.
 
 Use one deployment integration. Avoid a parallel Workers Builds trigger.
 For a first deployment from a clean main checkout, verify the Wrangler account,
-the existing Worker and all schedules first. Run `npm run deploy:staging -- --message "GitHub main $(git rev-parse HEAD)"`.
+the existing Worker and all schedules first. Run `npm run deploy:staging -- --message "$(git rev-parse HEAD)"`.
 Keep `SUPABASE_SERVICE_ROLE_KEY` in the staging Worker's secret bindings for
 server-only operations. Verify the deployed version message and the workers.dev
 origin, then check sign-in and the dashboard. The mobile API remains the
