@@ -13,7 +13,8 @@
     "CONSTAT_DEPLOYMENT_ENV": "staging",
     "NEXT_PUBLIC_SUPABASE_URL": "https://ckyhjqyswmswewmkwcnb.supabase.co",
     "RAZORPAY_LIVE_ENABLED": "false",
-    "RAZORPAY_TEST_SITE_BILLING_ENABLED": "false",
+    "RAZORPAY_TEST_SITE_BILLING_ENABLED": "true",
+    "RAZORPAY_TEST_ENTITLEMENTS_ENABLED": "true",
     "RAZORPAY_TEST_RECONCILE_ENABLED": "false",
     "RAZORPAY_TEST_WEBHOOK_ENABLED": "false"
   },
