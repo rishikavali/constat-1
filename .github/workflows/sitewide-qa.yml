@@ -70,3 +70,31 @@ jobs:
           for i in $(seq 1 45); do curl -fsS http://127.0.0.1:3000/ -o /dev/null && break; sleep 2; done
           curl -fsS http://127.0.0.1:3000/ -o /dev/null || { cat /tmp/constat-server.log; exit 1; }
           npm run test:e2e -- tests/e2e/daily-workflow-registered.spec.ts tests/e2e/tracking-access-counts.spec.ts tests/e2e/configured-materials-registered.spec.ts tests/e2e/work-item-editor-registered.spec.ts tests/e2e/dashboard-workforce-shortcuts.spec.ts --workers=1
+
+  deploy-staging:
+    needs: [checks, local-integration]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.CONSTAT_STAGING_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: staging
+    concurrency: constat-staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Build for the staging Supabase project
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://ckyhjqyswmswewmkwcnb.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.STAGING_SUPABASE_PUBLISHABLE_KEY }}
+        run: npm run build:staging
+      - name: Deploy the current main revision to constat-staging
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.STAGING_CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.STAGING_CLOUDFLARE_API_TOKEN }}
+        run: |
+          test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN" || exit 1
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA" || exit 0
+          npx --no-install wrangler deploy --minify --message "GitHub main $GITHUB_SHA"

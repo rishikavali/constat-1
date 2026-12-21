@@ -11,6 +11,10 @@ npm run dev
 
 Open http://localhost:3000. If occupied: `npm run dev -- --port 3001`.
 
+## Cloudflare staging
+
+See [the staging Worker setup](docs/cloudflare-staging.md) for the local Workers preview, deployments from main and payment job checks.
+
 ## Verification
 
 ```sh

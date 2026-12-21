@@ -8,3 +8,6 @@ test-results
 !.env.example
 .vercel
 .DS_Store
+.open-next/
+.wrangler/
+.dev.vars*

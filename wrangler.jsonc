@@ -1,0 +1,22 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "constat-staging",
+  "main": "worker.mjs",
+  "workers_dev": true,
+  "preview_urls": false,
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "images": { "binding": "IMAGES" },
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "constat-staging" }],
+  "vars": {
+    "CONSTAT_DEPLOYMENT_ENV": "staging",
+    "NEXT_PUBLIC_SUPABASE_URL": "https://ckyhjqyswmswewmkwcnb.supabase.co",
+    "RAZORPAY_LIVE_ENABLED": "false",
+    "RAZORPAY_TEST_SITE_BILLING_ENABLED": "false",
+    "RAZORPAY_TEST_RECONCILE_ENABLED": "false",
+    "RAZORPAY_TEST_WEBHOOK_ENABLED": "false"
+  },
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
+  "triggers": { "crons": [] }
+}

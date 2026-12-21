@@ -162,12 +162,16 @@ provider payload, contact, instrument, signature or secret is stored.
 
 ### Cloudflare staging reconciliation
 
-This checkout has no trigger for missed-webhook recovery. The separate
-Supabase lifecycle job only expires paused sites. During Cloudflare staging
-setup, check for any remaining external scheduler before enabling one trigger.
+The [staging Worker](cloudflare-staging.md) includes a scheduled handler.
+Its trigger is disabled pending verification of the Test Mode settings.
+The separate Supabase lifecycle job only expires paused sites. Check the old
+host, GitHub Actions, Supabase Cron and existing Worker schedules for another
+caller before enabling a single trigger.
 
-1. Restore `0 3 * * *` (daily at 03:00 UTC). Send
-   `GET <staging-origin>/api/razorpay/test-reconcile` over HTTPS.
+1. After verifying the settings below, set `triggers.crons` in
+   `wrangler.jsonc` to `["0 3 * * *"]` (daily at 03:00 UTC). The handler sends
+   `GET /api/razorpay/test-reconcile` through `WORKER_SELF_REFERENCE`. Its
+   internal hostname is only a request identifier for the service binding.
 2. Send `Authorization: Bearer <RAZORPAY_TEST_RECONCILE_SECRET>` with the same
    dedicated server-side secret (at least 32 characters) on both ends. The
    handler does not read `CRON_SECRET`. Never use a webhook or API key here.
