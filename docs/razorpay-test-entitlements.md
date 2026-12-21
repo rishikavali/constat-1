@@ -162,8 +162,8 @@ provider payload, contact, instrument, signature or secret is stored.
 
 ### Cloudflare staging reconciliation
 
-The [staging Worker](cloudflare-staging.md) includes a scheduled handler.
-Its trigger is disabled pending verification of the Test Mode settings.
+The [staging Worker](cloudflare-staging.md) runs the recovery handler daily
+at 03:00 UTC. Keep this as the only reconciliation schedule.
 The separate Supabase lifecycle job only expires paused sites. Check the old
 host, GitHub Actions, Supabase Cron and existing Worker schedules for another
 caller before enabling a single trigger.

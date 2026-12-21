@@ -18,8 +18,8 @@ npm ci
 npm run preview:staging
 ```
 
-Check the login form, the signed-out dashboard redirect and the disabled
-billing routes on the loopback URL. Use only an authorized staging identity
+Check the login form, the signed-out dashboard redirect and rejection of
+unauthenticated billing requests on loopback. Use only an authorized staging identity
 for signed-in checks. Never run the disposable E2E fixtures on staging.
 
 ## Release from main
@@ -48,12 +48,14 @@ as described in [Supabase staging](supabase-staging.md). Retain other approved
 redirects. Set `EXPO_PUBLIC_CONSTAT_WEBSITE_ORIGIN` in the EAS preview environment
 and the local OTA publisher's environment. Installed apps need a new bundle.
 
-Keep payment triggers and the Test webhook disabled until the Test Mode API
-keys, plan, webhook signing secret and existing reconciliation bearer have
-been verified. Store secrets only in Worker bindings. Follow the
+The staging Worker accepts Razorpay Test Mode webhooks and runs daily recovery.
+Keep the Test Mode API credentials, plan, webhook signing secret and separate
+reconciliation bearer in encrypted runtime bindings. Follow the
 [reconciliation checklist](razorpay-test-entitlements.md#cloudflare-staging-reconciliation)
 and verify one schedule and an actual scheduled success before relying on it.
-The Test webhook path is `/api/razorpay/test-webhook`.
+The Test webhook URL is
+`https://constat-staging.yadavrishik22.workers.dev/api/razorpay/test-webhook`.
+Match the Razorpay Test Mode signer to `RAZORPAY_TEST_WEBHOOK_SECRET`.
 
 For [site lifecycle](site-lifecycle.md), verify the linked project, Test Mode,
 job owner, database and pending migrations before applying `20261221000000`.

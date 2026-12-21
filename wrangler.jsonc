@@ -15,9 +15,9 @@
     "RAZORPAY_LIVE_ENABLED": "false",
     "RAZORPAY_TEST_SITE_BILLING_ENABLED": "true",
     "RAZORPAY_TEST_ENTITLEMENTS_ENABLED": "true",
-    "RAZORPAY_TEST_RECONCILE_ENABLED": "false",
-    "RAZORPAY_TEST_WEBHOOK_ENABLED": "false"
+    "RAZORPAY_TEST_RECONCILE_ENABLED": "true",
+    "RAZORPAY_TEST_WEBHOOK_ENABLED": "true"
   },
   "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
-  "triggers": { "crons": [] }
+  "triggers": { "crons": ["0 3 * * *"] }
 }
