@@ -28,11 +28,11 @@ it.each([
   expect(() => validateConfig({ ...config, ...override })).toThrow();
 });
 
-it("requires a non-staging project and derives the full origin", () => {
-  for (const ref of [undefined, "", stagingRef, "https://prod.example", "a".repeat(20) + "/"]) {
+it("only accepts the approved production project and derives the full origin", () => {
+  for (const ref of [undefined, "", stagingRef, "https://prod.example", "a".repeat(20), "a".repeat(20) + "/"]) {
     expect(() => projectUrl(ref)).toThrow();
   }
-  expect(projectUrl("p".repeat(20))).toBe("https://" + "p".repeat(20) + ".supabase.co");
+  expect(projectUrl("uubyyzruuggdcaoybzqt")).toBe("https://uubyyzruuggdcaoybzqt.supabase.co");
 });
 
 const target = {

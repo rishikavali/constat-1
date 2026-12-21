@@ -8,6 +8,7 @@ const production = "constat-production";
 // A newly created or renamed Worker must be reviewed before CI can target it.
 const workerId = "b49e9c9004c94228924abd4a28a16d69";
 const stagingRef = "ckyhjqyswmswewmkwcnb";
+const productionRef = "uubyyzruuggdcaoybzqt";
 
 function requireCheck(ok, message) {
   if (!ok) throw new Error(message);
@@ -28,8 +29,7 @@ export function validateConfig(config) {
 }
 
 export function projectUrl(ref) {
-  requireCheck(/^[a-z]{20}$/.test(ref ?? "") && ref !== stagingRef,
-    "Set an approved non-staging PRODUCTION_SUPABASE_PROJECT_REF.");
+  requireCheck(ref === productionRef, "Set PRODUCTION_SUPABASE_PROJECT_REF to the reviewed Mumbai project.");
   return "https://" + ref + ".supabase.co";
 }
 

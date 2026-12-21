@@ -33,7 +33,8 @@ server billing switches to `false`. The complete billing inventory is in
 [production-environment.example](production-environment.example). Do not
 supply Test Mode keys, webhook secrets, bearers or the staging Vault token.
 
-1. Identify a separate approved Supabase project. Check ref, organization,
+1. The approved Mumbai project is `constat-production` (`uubyyzruuggdcaoybzqt`).
+   Check ref, organization,
    region, health, backups and Auth settings. From its SQL editor use the
    following read-only inventory. Run the last two queries only if the
    corresponding objects exist. Compare version numbers with the filenames
@@ -46,11 +47,9 @@ supply Test Mode keys, webhook secrets, bearers or the staging Vault token.
    select mode from private.billing_deployment_mode;
    select jobid, jobname, schedule, active from cron.job;
    ```
-   Do not run the staging migration set blindly. The billing boundary defaults
-   to Test Mode. `20261016130109` includes staging Vault setup and
-   `20261221000000` installs a Test Mode cron. Review a production baseline
-   separately. Verify RLS, Storage, service RPCs, absence of staging jobs,
-   and owner-selected Live database mode on an empty ledger before billing.
+   The [production baseline](#production-database-baseline) replaces the
+   staging-specific steps for initial setup. Verify RLS, Storage, service RPCs,
+   absence of staging jobs and the empty Live ledger before billing.
    Never convert an existing Test ledger or reuse a staging database.
 2. Verify the dedicated credentials above. A fresh, versionless Worker
    needs its own service binding before the app can deploy. Keep it private
@@ -68,6 +67,38 @@ supply Test Mode keys, webhook secrets, bearers or the staging Vault token.
    Confirm anonymous access is denied before using an authorized production
    account to test login, dashboard, sign-out and recovery. Never expose a
    preview for convenience.
+
+## Production database baseline
+
+The initial production ledger contains 104 versions through `20261221000000`.
+The historical files in `supabase/migrations` remain the staging source.
+To reproduce the reviewed production SQL offline, run
+`node scripts/production-baseline.mjs /path/to/new-directory` outside the
+output directory. The script verifies the original history digest and writes
+only SQL under the new directory. It does not contact either project.
+
+The same version numbers keep future migration ordering consistent. Seven
+filenames explicitly label production variants. These remove inherited table
+maintenance permissions, block all seven Test tables from their creation,
+lock the deployment to the Live ledger, preserve the site completion routines
+without staging secrets and deny lifecycle authorization. The final version
+checks isolation and grants instead of installing a cron. The ledger name
+selects the data partition only. Both app payment modes stay disabled.
+
+For reproduction, use a fresh isolated Supabase Postgres 17 instance with
+automatic Data API DML grants disabled. Check all role grants, policies and
+the absence of schedules, users, objects and payment rows. The hosted
+`ensure_rls` DDL event trigger is not an RPC. Do not disable it.
+
+For future production changes, compare the exact new versions against this
+baseline and rehearse in isolation. Use a separate CLI work directory with
+seeds off. Confirm the project name, region, host and ref immediately before
+each write. With CLI 2.117.0 the dry run is
+`supabase db push --linked --project-ref uubyyzruuggdcaoybzqt --skip-vault --dry-run`.
+Never include roles or seeds. If the plan differs, stop and inspect the
+remote ledger. After any failure compare the applied versions before
+rehearsing and dry-running only the outstanding changes. Never repair or
+replay historical versions just to align their names with staging.
 
 ## Cutover requires separate authorization
 
