@@ -1,14 +1,15 @@
 import { readFileSync } from "node:fs";
-import { expect, it } from "vitest";
-import { projectUrl, validateConfig, verifyPrivateTarget, verifyRevision } from "../scripts/production-release.mjs";
+import { afterEach, expect, it, vi } from "vitest";
+import { projectUrl, validateConfig, verifyProductionTarget, verifyRevision } from "../scripts/production-release.mjs";
 
 const config = JSON.parse(readFileSync("wrangler.production.jsonc", "utf8"));
 const name = "constat-production";
 const staging = "constat-staging";
 const zone = "a".repeat(32);
 const stagingRef = "ckyhjqyswmswewmkwcnb";
+const productionRef = "uubyyzruuggdcaoybzqt";
 
-it("packages OpenNext directly without staging jobs or public hostnames", () => {
+it("packages OpenNext without taking over hosted domains, previews or staging jobs", () => {
   validateConfig(config);
   const tested = JSON.parse(readFileSync("wrangler.jsonc", "utf8"));
   expect(config.compatibility_date).toBe(tested.compatibility_date);
@@ -19,8 +20,12 @@ it("packages OpenNext directly without staging jobs or public hostnames", () => 
 });
 
 it.each([
-  { name: staging }, { main: "worker.mjs" }, { workers_dev: true }, { preview_urls: true },
+  { name: staging }, { main: "worker.mjs" }, { workers_dev: true }, { preview_urls: true }, { preview_urls: false },
+  { account_id: zone }, { env: { staging: {} } },
   { services: [{ binding: "WORKER_SELF_REFERENCE", service: staging }] },
+  { services: [{ ...config.services[0], environment: "staging" }] },
+  { triggers: { crons: [], events: [{ type: "queue" }] } },
+  { routes: [{ pattern: "constat.in", custom_domain: true }] },
   { route: "constat.in/*" }, { routes: ["www.constat.in/*"] }, { triggers: { crons: ["0 3 * * *"] } },
   { vars: { ...config.vars, RAZORPAY_LIVE_ENABLED: "true" } },
   { vars: { ...config.vars, RAZORPAY_TEST_WEBHOOK_ENABLED: "true" } },
@@ -35,36 +40,102 @@ it("only accepts the approved production project and derives the full origin", (
   expect(projectUrl("uubyyzruuggdcaoybzqt")).toBe("https://uubyyzruuggdcaoybzqt.supabase.co");
 });
 
+const sha = "c".repeat(40);
+const versionId = "1234abcd-1111-4444-8888-0123456789ab";
+const subdomain = { enabled: false, previews_enabled: true, preview_url_suffix: "-constat-production.yadavrishik22.workers.dev" };
+const domain = { hostname: "constat.in", service: name, environment: "production", zone_id: zone,
+  zone_name: "constat.in", enabled: true, previews_enabled: false };
+const vars = { ...config.vars, NEXT_PUBLIC_SUPABASE_URL: projectUrl(productionRef),
+  CONSTAT_LIVE_SUPABASE_PROJECT_REF: productionRef };
 const target = {
-  worker: { id: "b49e9c9004c94228924abd4a28a16d69", name, subdomain: { enabled: false, previews_enabled: false } },
-  domains: [], routes: [], schedules: { schedules: [] },
+  worker: { id: "b49e9c9004c94228924abd4a28a16d69", name, subdomain },
+  domains: [domain], routes: [], schedules: { schedules: [] },
   secrets: [{ name: "SUPABASE_SERVICE_ROLE_KEY", type: "secret_text" }],
+  deployments: { deployments: [{ versions: [{ percentage: 100, version_id: versionId }] }] },
+  vars, service: name,
 };
 
-function remote(changes: object) {
+function remote(changes: object = {}) {
   const values: Record<string, unknown> = { ...target, ...changes };
   return async (path: string) => {
     if (path === "/workers/" + target.worker.id) return values.worker;
     if (path === "/domains?service=" + name) return values.domains;
     if (path === "/zones/" + zone + "/workers/routes") return values.routes;
+    if (path === "/scripts/" + name + "/versions/" + versionId) {
+      return { annotations: { "workers/message": sha }, resources: { bindings: [
+        ...Object.entries(values.vars as object).map(([name, text]) => ({ name, text })),
+        ...target.secrets,
+        { name: "WORKER_SELF_REFERENCE", service: values.service, environment: "production" },
+      ] } };
+    }
     if (path.startsWith("/scripts/" + name + "/")) return values[path.split("/").at(-1)!];
     throw new Error("Unexpected API call");
   };
 }
 
-it("allows the pinned, private target with a service key and no payment bindings", async () => {
-  await verifyPrivateTarget(remote({}), zone);
+const preview = "1234abcd" + subdomain.preview_url_suffix;
+const loginPath = "/login?next=%2Fdashboard";
+const accessUrl = "https://yadavrishik22.cloudflareaccess.com/cdn-cgi/access/login/" + preview;
+
+function serveHosts(overrides: Record<string, () => Response> = {}) {
+  const hosts: Record<string, () => Response> = {
+    [preview]: () => Response.redirect(accessUrl + "?test=1", 302),
+    "www.constat.in": () => Response.redirect("https://constat.in" + loginPath, 308),
+    "constat.in": () => new Response("ConStat"),
+    ...overrides,
+  };
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
+    const { hostname, protocol, pathname, search } = new URL(url);
+    expect(protocol).toBe("https:");
+    expect(pathname + search).toBe(loginPath);
+    expect(init.redirect).toBe("manual");
+    expect(init.headers).toBeUndefined();
+    return hosts[hostname]();
+  }));
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+it("accepts the approved live target before release and verifies the exact SHA afterwards", async () => {
+  serveHosts();
+  await verifyProductionTarget(remote(), zone);
+  await verifyProductionTarget(remote(), zone, sha);
+  expect(fetch).toHaveBeenCalledTimes(6);
+  await expect(verifyProductionTarget(remote(), zone, "d".repeat(40))).rejects.toThrow(/revision/);
 });
 
 it.each([
   { worker: { ...target.worker, name: staging } },
   { worker: { ...target.worker, id: "replaced" } },
-  { worker: { ...target.worker, subdomain: { enabled: true, previews_enabled: false } } },
-  { routes: [{ script: name }] }, { domains: [{ hostname: "constat.in" }] },
+  ...[{ enabled: true }, { previews_enabled: false }, { preview_url_suffix: "-other.workers.dev" }]
+    .map(change => ({ worker: { ...target.worker, subdomain: { ...subdomain, ...change } } })),
+  { routes: [{ script: name }] }, { routes: [{ pattern: "constat.in/*", script: staging }] },
+  { domains: [] }, { domains: [domain, { ...domain, hostname: "www.constat.in" }] },
+  ...[{ hostname: "www.constat.in" }, { service: staging }, { environment: "preview" },
+    { zone_name: "example.com" }, { zone_id: "b".repeat(32) }, { enabled: false }, { previews_enabled: true }]
+    .map(change => ({ domains: [{ ...domain, ...change }] })),
+  { service: staging },
+  ...[{ NEXT_PUBLIC_SUPABASE_URL: "https://" + stagingRef + ".supabase.co" },
+    { CONSTAT_LIVE_SUPABASE_PROJECT_REF: stagingRef }, { CONSTAT_DEPLOYMENT_ENV: "staging" },
+    { RAZORPAY_LIVE_CHECKOUT_ENABLED: "true" }, { RAZORPAY_TEST_SITE_BILLING_ENABLED: "true" }]
+    .map(change => ({ vars: { ...vars, ...change } })),
   { schedules: { schedules: [{ cron: "0 3 * * *" }] } }, { secrets: [] },
   { secrets: [...target.secrets, { name: "RAZORPAY_TEST_KEY_SECRET" }] },
 ])("stops before deploying to an unsafe hosted target %#", async changes => {
-  await expect(verifyPrivateTarget(remote(changes), zone)).rejects.toThrow();
+  serveHosts();
+  await expect(verifyProductionTarget(remote(changes), zone)).rejects.toThrow();
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it.each([
+  [preview, () => new Response("ConStat"), /Access/],
+  [preview, () => Response.redirect(accessUrl + ".other", 302), /Access/],
+  ["www.constat.in", () => Response.redirect("https://constat.in/login", 308), /www redirect/],
+  ["www.constat.in", () => Response.redirect("https://constat.in" + loginPath, 307), /www redirect/],
+  ["constat.in", () => Response.redirect(accessUrl, 302), /public ConStat/],
+])("rejects a broken public or private hostname %s %#", async (host, response, error) => {
+  serveHosts({ [host]: response });
+  await expect(verifyProductionTarget(remote(), zone)).rejects.toThrow(error);
 });
 
 it("requires the exact SHA on the Worker serving all staging traffic", async () => {

@@ -9,6 +9,11 @@ const production = "constat-production";
 const workerId = "b49e9c9004c94228924abd4a28a16d69";
 const stagingRef = "ckyhjqyswmswewmkwcnb";
 const productionRef = "uubyyzruuggdcaoybzqt";
+const apex = "constat.in";
+const previewSuffix = "-constat-production.yadavrishik22.workers.dev";
+const billingFlags = ["RAZORPAY_LIVE_ENABLED", ...["LIVE", "TEST"].flatMap(mode =>
+  ["CHECKOUT", "SITE_BILLING", "ENTITLEMENTS", "RECONCILE", "WEBHOOK"].map(flag =>
+    `RAZORPAY_${mode}_${flag}_ENABLED`))];
 
 function requireCheck(ok, message) {
   if (!ok) throw new Error(message);
@@ -17,15 +22,17 @@ function requireCheck(ok, message) {
 export function validateConfig(config) {
   requireCheck(config.name === production && config.main === ".open-next/worker.js" &&
     config.services?.length === 1 && config.services[0].service === production &&
+    (config.services[0].environment === undefined || config.services[0].environment === "production") &&
     config.services[0].binding === "WORKER_SELF_REFERENCE", "Unexpected production Worker or service.");
-  requireCheck(config.workers_dev === false && config.preview_urls === false &&
-    !("routes" in config || "route" in config || "env" in config) &&
-    Array.isArray(config.triggers?.crons) && config.triggers.crons.length === 0,
-    "Production preparation requires a private Worker with no scheduled jobs.");
+  // Cloudflare manages the Custom Domain, www redirect and protected version URLs.
+  // Omit preview_urls so Wrangler leaves the existing version URL setting alone.
+  requireCheck(config.workers_dev === false &&
+    !["preview_urls", "routes", "route", "env", "account_id"].some(key => key in config) &&
+    Array.isArray(config.triggers?.crons) && config.triggers.crons.length === 0 && !("events" in config.triggers),
+    "Production releases must preserve hosted routing and have no scheduled jobs.");
   requireCheck(config.vars?.CONSTAT_DEPLOYMENT_ENV === "production" &&
-    config.vars.RAZORPAY_LIVE_ENABLED === "false" &&
-    Object.entries(config.vars).every(([k, v]) => k === "CONSTAT_DEPLOYMENT_ENV" ||
-      (/^RAZORPAY_(LIVE|TEST)_.*ENABLED$/.test(k) && v === "false")), "Unexpected production variables.");
+    Object.keys(config.vars).length === billingFlags.length + 1 &&
+    billingFlags.every(key => config.vars[key] === "false"), "Unexpected production variables.");
 }
 
 export function projectUrl(ref) {
@@ -81,38 +88,81 @@ function cloudflare(env) {
   };
 }
 
-export async function verifyRevision(read, name, sha) {
+async function activeVersion(read, name) {
   const prefix = "/scripts/" + name;
   const { deployments } = await read(prefix + "/deployments");
   const versions = deployments[0]?.versions;
   requireCheck(versions?.length === 1 && versions[0].percentage === 100, "Expected one active Worker version.");
-  const v = await read(prefix + "/versions/" + versions[0].version_id);
-  requireCheck(v.annotations?.["workers/message"] === sha, "The active Worker revision does not match main.");
+  const id = versions[0].version_id;
+  const v = await read(prefix + "/versions/" + id);
   const bindings = Object.fromEntries(v.resources.bindings.map(b => [b.name, b]));
   const isStaging = name === "constat-staging";
-  const url = isStaging ? "https://" + stagingRef + ".supabase.co" : projectUrl(process.env.PRODUCTION_SUPABASE_PROJECT_REF);
+  const url = isStaging ? "https://" + stagingRef + ".supabase.co" : projectUrl(productionRef);
   requireCheck(bindings.CONSTAT_DEPLOYMENT_ENV?.text === (isStaging ? "staging" : "production") &&
     bindings.NEXT_PUBLIC_SUPABASE_URL?.text === url && bindings.WORKER_SELF_REFERENCE?.service === name &&
     bindings.RAZORPAY_LIVE_ENABLED?.text === "false", "Unexpected deployment bindings.");
-  console.log(name, "serves", sha);
+  if (!isStaging) {
+    requireCheck(name === production && bindings.CONSTAT_LIVE_SUPABASE_PROJECT_REF?.text === productionRef &&
+      bindings.WORKER_SELF_REFERENCE.environment === "production" &&
+      bindings.SUPABASE_SERVICE_ROLE_KEY?.type === "secret_text" &&
+      billingFlags.every(key => bindings[key]?.text === "false"), "Unexpected production project or billing bindings.");
+  }
+  return { id, sha: v.annotations?.["workers/message"] };
 }
 
-export async function verifyPrivateTarget(read, zone) {
+export async function verifyRevision(read, name, sha) {
+  const active = await activeVersion(read, name);
+  requireCheck(active.sha === sha, "The active Worker revision does not match main.");
+  console.log(name, "serves", sha);
+  return active;
+}
+
+// These requests are anonymous. Never forward the Cloudflare API token or follow
+// a redirect to Access when testing the actual response from each hostname.
+async function verifyHostnames(version) {
+  requireCheck(/^[a-f0-9]{8}-/.test(version), "Invalid production version ID.");
+  const preview = version.slice(0, 8) + previewSuffix;
+  const path = "/login?next=%2Fdashboard";
+  const probe = host => fetch("https://" + host + path, {
+    redirect: "manual", signal: AbortSignal.timeout(15000),
+  });
+  const [gate, www, login] = await Promise.all([probe(preview), probe("www." + apex), probe(apex)]);
+  requireCheck(gate.status === 302 && gate.headers.get("location")?.split("?")[0] ===
+    "https://yadavrishik22.cloudflareaccess.com/cdn-cgi/access/login/" + preview,
+    "The production version URL must require Cloudflare Access.");
+  requireCheck(www.status === 308 && www.headers.get("location") === "https://" + apex + path,
+    "The www redirect must preserve the path and query on the HTTPS apex.");
+  requireCheck(login.status === 200 && (await login.text()).includes("ConStat"),
+    "The public ConStat login must be available without Access.");
+}
+
+export async function verifyProductionTarget(read, zone, expectedSha) {
   requireCheck(/^[a-f0-9]{32}$/.test(zone ?? ""), "Missing production zone ID for read-only route checks.");
   const worker = await read("/workers/" + workerId);
   requireCheck(worker.id === workerId && worker.name === production &&
-    worker.subdomain?.enabled === false && worker.subdomain.previews_enabled === false,
-    "Pinned production Worker unavailable or publicly addressable.");
+    worker.subdomain?.enabled === false && worker.subdomain.previews_enabled === true &&
+    worker.subdomain.preview_url_suffix === previewSuffix,
+    "Unexpected production Worker or workers.dev settings.");
   const prefix = "/scripts/" + production;
   const domains = await read("/domains?service=" + production);
   const routes = await read("/zones/" + zone + "/workers/routes");
   const schedules = await read(prefix + "/schedules");
-  requireCheck(Array.isArray(domains) && !domains.length && Array.isArray(routes) &&
-    !routes.some(r => r.script === production) && (schedules.schedules ?? schedules).length === 0,
-    "Refusing an attached or scheduled production target.");
+  const domain = domains[0];
+  requireCheck(Array.isArray(domains) && domains.length === 1 && domain.hostname === apex &&
+    domain.service === production && domain.environment === "production" &&
+    domain.zone_name === apex && domain.zone_id === zone &&
+    domain.enabled === true && domain.previews_enabled === false,
+    "Expected only the active constat.in Custom Domain on the production Worker.");
+  const crons = schedules.schedules ?? schedules;
+  requireCheck(Array.isArray(routes) && routes.length === 0 && Array.isArray(crons) && crons.length === 0,
+    "Unexpected Workers Routes or scheduled jobs.");
   const secrets = await read(prefix + "/secrets");
   requireCheck(secrets.length === 1 && secrets[0].name === "SUPABASE_SERVICE_ROLE_KEY" &&
     secrets[0].type === "secret_text", "Expected only the dedicated production Supabase service binding.");
+  // Before upload the current production SHA may differ from the staged candidate.
+  const active = expectedSha === undefined ? await activeVersion(read, production)
+    : await verifyRevision(read, production, expectedSha);
+  await verifyHostnames(active.id);
 }
 
 async function release(command) {
@@ -125,14 +175,13 @@ async function release(command) {
   const url = projectUrl(env.PRODUCTION_SUPABASE_PROJECT_REF);
   const marker = JSON.parse(readFileSync(buildMarker, "utf8"));
   requireCheck(marker.url === url && marker.sha === env.GITHUB_SHA, "Rebuild the approved main revision.");
-  await verifyPrivateTarget(read, env.PRODUCTION_CLOUDFLARE_ZONE_ID);
+  await verifyProductionTarget(read, env.PRODUCTION_CLOUDFLARE_ZONE_ID);
   const tip = execFileSync("git", ["ls-remote", "origin", "refs/heads/main"], { encoding: "utf8" });
   requireCheck(tip.split(/\s/)[0] === env.GITHUB_SHA, "GitHub main has moved.");
   execFileSync("node_modules/.bin/wrangler", ["deploy", "--config", configFile, "--name", production,
     "--minify", "--message", env.GITHUB_SHA, "--var", "NEXT_PUBLIC_SUPABASE_URL:" + url,
     "--var", "CONSTAT_LIVE_SUPABASE_PROJECT_REF:" + env.PRODUCTION_SUPABASE_PROJECT_REF], { stdio: "inherit" });
-  await verifyPrivateTarget(read, env.PRODUCTION_CLOUDFLARE_ZONE_ID);
-  await verifyRevision(read, production, env.GITHUB_SHA);
+  await verifyProductionTarget(read, env.PRODUCTION_CLOUDFLARE_ZONE_ID, env.GITHUB_SHA);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -1,4 +1,4 @@
-name: Prepare private Cloudflare production
+name: Deploy ConStat production
 on:
   workflow_dispatch:
 
@@ -37,7 +37,7 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs" --jq '.jobs[] | select(.name == "deploy-staging" and .conclusion == "success") | .name' | grep -Fx deploy-staging
           node scripts/production-release.mjs staging
 
-  prepare-production:
+  deploy-production:
     needs: verify-staging
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -57,7 +57,7 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.PRODUCTION_SUPABASE_PUBLISHABLE_KEY }}
         run: npm run build:production
-      - name: Verify the private target, deploy and check the active version
+      - name: Verify constat.in and preview Access, deploy, then recheck the live revision
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.PRODUCTION_CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.PRODUCTION_CLOUDFLARE_API_TOKEN }}
