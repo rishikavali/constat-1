@@ -45,11 +45,12 @@ const versionId = "1234abcd-1111-4444-8888-0123456789ab";
 const subdomain = { enabled: false, previews_enabled: true, preview_url_suffix: "-constat-production.yadavrishik22.workers.dev" };
 const domain = { hostname: "constat.in", service: name, environment: "production", zone_id: zone,
   zone_name: "constat.in", enabled: true, previews_enabled: false };
+const www = { ...domain, hostname: "www.constat.in" };
 const vars = { ...config.vars, NEXT_PUBLIC_SUPABASE_URL: projectUrl(productionRef),
   CONSTAT_LIVE_SUPABASE_PROJECT_REF: productionRef };
 const target = {
   worker: { id: "b49e9c9004c94228924abd4a28a16d69", name, subdomain },
-  domains: [domain], routes: [], schedules: { schedules: [] },
+  domains: [www, domain], routes: [], schedules: { schedules: [] },
   secrets: [{ name: "SUPABASE_SERVICE_ROLE_KEY", type: "secret_text" }],
   deployments: { deployments: [{ versions: [{ percentage: 100, version_id: versionId }] }] },
   vars, service: name,
@@ -80,8 +81,8 @@ const accessUrl = "https://yadavrishik22.cloudflareaccess.com/cdn-cgi/access/log
 function serveHosts(overrides: Record<string, () => Response> = {}) {
   const hosts: Record<string, () => Response> = {
     [preview]: () => Response.redirect(accessUrl + "?test=1", 302),
-    "www.constat.in": () => Response.redirect("https://constat.in" + loginPath, 308),
-    "constat.in": () => new Response("ConStat"),
+    "constat.in": () => Response.redirect("https://www.constat.in" + loginPath, 307),
+    "www.constat.in": () => new Response("ConStat"),
     ...overrides,
   };
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
@@ -99,7 +100,7 @@ afterEach(() => vi.unstubAllGlobals());
 it("accepts the approved live target before release and verifies the exact SHA afterwards", async () => {
   serveHosts();
   await verifyProductionTarget(remote(), zone);
-  await verifyProductionTarget(remote(), zone, sha);
+  await verifyProductionTarget(remote({ domains: [domain, www] }), zone, sha);
   expect(fetch).toHaveBeenCalledTimes(6);
   await expect(verifyProductionTarget(remote(), zone, "d".repeat(40))).rejects.toThrow(/revision/);
 });
@@ -110,10 +111,11 @@ it.each([
   ...[{ enabled: true }, { previews_enabled: false }, { preview_url_suffix: "-other.workers.dev" }]
     .map(change => ({ worker: { ...target.worker, subdomain: { ...subdomain, ...change } } })),
   { routes: [{ script: name }] }, { routes: [{ pattern: "constat.in/*", script: staging }] },
-  { domains: [] }, { domains: [domain, { ...domain, hostname: "www.constat.in" }] },
-  ...[{ hostname: "www.constat.in" }, { service: staging }, { environment: "preview" },
+  { domains: [] }, { domains: [domain] }, { domains: [www] }, { domains: [domain, domain] },
+  { domains: [www, www] }, { domains: [domain, www, { ...domain, hostname: "extra.constat.in" }] },
+  ...[{ hostname: "extra.constat.in" }, { service: staging }, { environment: "preview" },
     { zone_name: "example.com" }, { zone_id: "b".repeat(32) }, { enabled: false }, { previews_enabled: true }]
-    .map(change => ({ domains: [{ ...domain, ...change }] })),
+    .flatMap(change => [{ domains: [{ ...domain, ...change }, www] }, { domains: [domain, { ...www, ...change }] }]),
   { service: staging },
   ...[{ NEXT_PUBLIC_SUPABASE_URL: "https://" + stagingRef + ".supabase.co" },
     { CONSTAT_LIVE_SUPABASE_PROJECT_REF: stagingRef }, { CONSTAT_DEPLOYMENT_ENV: "staging" },
@@ -130,9 +132,11 @@ it.each([
 it.each([
   [preview, () => new Response("ConStat"), /Access/],
   [preview, () => Response.redirect(accessUrl + ".other", 302), /Access/],
-  ["www.constat.in", () => Response.redirect("https://constat.in/login", 308), /www redirect/],
-  ["www.constat.in", () => Response.redirect("https://constat.in" + loginPath, 307), /www redirect/],
-  ["constat.in", () => Response.redirect(accessUrl, 302), /public ConStat/],
+  ["constat.in", () => Response.redirect("https://www.constat.in/login", 307), /apex redirect/],
+  ["constat.in", () => Response.redirect("https://www.constat.in" + loginPath, 308), /apex redirect/],
+  ["constat.in", () => Response.redirect("https://constat.in" + loginPath, 307), /apex redirect/],
+  ["www.constat.in", () => Response.redirect("https://constat.in" + loginPath, 308), /public ConStat/],
+  ["www.constat.in", () => Response.redirect(accessUrl, 302), /public ConStat/],
 ])("rejects a broken public or private hostname %s %#", async (host, response, error) => {
   serveHosts({ [host]: response });
   await expect(verifyProductionTarget(remote(), zone)).rejects.toThrow(error);

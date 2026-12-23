@@ -10,6 +10,8 @@ import "./public.css";
 import "./theme.css";
 import "./record-register.css";
 export const metadata: Metadata = {
+  metadataBase: new URL("https://www.constat.in"),
+  alternates: { canonical: "./" },
   title: "ConStat — Construction Operations Tracker",
   description: "Simple, local construction site operations tracking.",
 };

@@ -10,6 +10,7 @@ const workerId = "b49e9c9004c94228924abd4a28a16d69";
 const stagingRef = "ckyhjqyswmswewmkwcnb";
 const productionRef = "uubyyzruuggdcaoybzqt";
 const apex = "constat.in";
+const canonicalHost = "www." + apex;
 const previewSuffix = "-constat-production.yadavrishik22.workers.dev";
 const billingFlags = ["RAZORPAY_LIVE_ENABLED", ...["LIVE", "TEST"].flatMap(mode =>
   ["CHECKOUT", "SITE_BILLING", "ENTITLEMENTS", "RECONCILE", "WEBHOOK"].map(flag =>
@@ -24,7 +25,7 @@ export function validateConfig(config) {
     config.services?.length === 1 && config.services[0].service === production &&
     (config.services[0].environment === undefined || config.services[0].environment === "production") &&
     config.services[0].binding === "WORKER_SELF_REFERENCE", "Unexpected production Worker or service.");
-  // Cloudflare manages the Custom Domain, www redirect and protected version URLs.
+  // Cloudflare manages both Custom Domains, the apex redirect and protected version URLs.
   // Omit preview_urls so Wrangler leaves the existing version URL setting alone.
   requireCheck(config.workers_dev === false &&
     !["preview_urls", "routes", "route", "env", "account_id"].some(key => key in config) &&
@@ -126,12 +127,13 @@ async function verifyHostnames(version) {
   const probe = host => fetch("https://" + host + path, {
     redirect: "manual", signal: AbortSignal.timeout(15000),
   });
-  const [gate, www, login] = await Promise.all([probe(preview), probe("www." + apex), probe(apex)]);
+  const [gate, redirect, login] = await Promise.all([probe(preview), probe(apex), probe(canonicalHost)]);
   requireCheck(gate.status === 302 && gate.headers.get("location")?.split("?")[0] ===
     "https://yadavrishik22.cloudflareaccess.com/cdn-cgi/access/login/" + preview,
     "The production version URL must require Cloudflare Access.");
-  requireCheck(www.status === 308 && www.headers.get("location") === "https://" + apex + path,
-    "The www redirect must preserve the path and query on the HTTPS apex.");
+  // Keep the reverse redirect temporary while browsers can still hold the old www 308.
+  requireCheck(redirect.status === 307 && redirect.headers.get("location") === "https://" + canonicalHost + path,
+    "The apex redirect must preserve the path and query on HTTPS www.");
   requireCheck(login.status === 200 && (await login.text()).includes("ConStat"),
     "The public ConStat login must be available without Access.");
 }
@@ -147,12 +149,13 @@ export async function verifyProductionTarget(read, zone, expectedSha) {
   const domains = await read("/domains?service=" + production);
   const routes = await read("/zones/" + zone + "/workers/routes");
   const schedules = await read(prefix + "/schedules");
-  const domain = domains[0];
-  requireCheck(Array.isArray(domains) && domains.length === 1 && domain.hostname === apex &&
-    domain.service === production && domain.environment === "production" &&
-    domain.zone_name === apex && domain.zone_id === zone &&
-    domain.enabled === true && domain.previews_enabled === false,
-    "Expected only the active constat.in Custom Domain on the production Worker.");
+  const hosts = [apex, canonicalHost];
+  requireCheck(Array.isArray(domains) && domains.length === hosts.length &&
+    hosts.every(host => domains.some(domain => domain.hostname === host &&
+      domain.service === production && domain.environment === "production" &&
+      domain.zone_name === apex && domain.zone_id === zone &&
+      domain.enabled === true && domain.previews_enabled === false)),
+    "Expected exactly constat.in and www.constat.in on the production Worker.");
   const crons = schedules.schedules ?? schedules;
   requireCheck(Array.isArray(routes) && routes.length === 0 && Array.isArray(crons) && crons.length === 0,
     "Unexpected Workers Routes or scheduled jobs.");
