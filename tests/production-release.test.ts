@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterEach, expect, it, vi } from "vitest";
-import { projectUrl, validateConfig, verifyProductionTarget, verifyRevision } from "../scripts/production-release.mjs";
+import { cloudflare, projectUrl, validateConfig, verifyProductionTarget, verifyRevision } from "../scripts/production-release.mjs";
 
 const config = JSON.parse(readFileSync("wrangler.production.jsonc", "utf8"));
 const name = "constat-production";
@@ -96,6 +96,19 @@ function serveHosts(overrides: Record<string, () => Response> = {}) {
 }
 
 afterEach(() => vi.unstubAllGlobals());
+
+it("accepts only the first page of deployment history and requires full routing inventories", async () => {
+  const read = cloudflare({ CLOUDFLARE_ACCOUNT_ID: zone, CLOUDFLARE_API_TOKEN: "fixture" });
+  const page = (page: number) => Response.json({
+    success: true, result: target.deployments, result_info: { page, total_pages: 2 },
+  });
+  vi.stubGlobal("fetch", vi.fn(async () => page(1)));
+  await expect(read("/scripts/constat-staging/deployments")).resolves.toEqual(target.deployments);
+  await expect(read("/domains?service=" + name)).rejects.toThrow(/Incomplete/);
+  await expect(read("/zones/" + zone + "/workers/routes")).rejects.toThrow(/Incomplete/);
+  vi.stubGlobal("fetch", vi.fn(async () => page(2)));
+  await expect(read("/scripts/constat-production/deployments")).rejects.toThrow(/Incomplete/);
+});
 
 it("accepts the approved live target before release and verifies the exact SHA afterwards", async () => {
   serveHosts();

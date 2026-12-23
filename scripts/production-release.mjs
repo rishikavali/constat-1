@@ -72,7 +72,7 @@ async function build(smoke) {
     JSON.stringify({ url, sha: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim() }));
 }
 
-function cloudflare(env) {
+export function cloudflare(env) {
   requireCheck(/^[a-f0-9]{32}$/.test(env.CLOUDFLARE_ACCOUNT_ID ?? "") && env.CLOUDFLARE_API_TOKEN,
     "Missing Cloudflare account or Worker credential.");
   return async (path) => {
@@ -83,7 +83,11 @@ function cloudflare(env) {
     });
     requireCheck(response.ok, "Cloudflare read failed for " + path.split("/")[1] + " (HTTP " + response.status + ").");
     const data = await response.json();
-    requireCheck(data.success && data.result && !(data.result_info?.total_pages > 1),
+    // Deployment history is newest first. Only that endpoint can use page one
+    // alone. Domain, route and secret inventories must still be complete.
+    const latest = /^\/scripts\/constat-(staging|production)\/deployments$/.test(path);
+    const complete = latest ? (data.result_info?.page ?? 1) === 1 : !(data.result_info?.total_pages > 1);
+    requireCheck(data.success && data.result && complete,
       "Incomplete Cloudflare target information.");
     return data.result;
   };
