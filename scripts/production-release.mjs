@@ -25,10 +25,10 @@ export function validateConfig(config) {
     config.services?.length === 1 && config.services[0].service === production &&
     (config.services[0].environment === undefined || config.services[0].environment === "production") &&
     config.services[0].binding === "WORKER_SELF_REFERENCE", "Unexpected production Worker or service.");
-  // Cloudflare manages both Custom Domains, the apex redirect and protected version URLs.
-  // Omit preview_urls so Wrangler leaves the existing version URL setting alone.
-  requireCheck(config.workers_dev === false &&
-    !["preview_urls", "routes", "route", "env", "account_id"].some(key => key in config) &&
+  // Without an explicit override, Wrangler disables previews along with workers.dev.
+  // Keep version URLs behind Access and leave both Custom Domains managed in Cloudflare.
+  requireCheck(config.workers_dev === false && config.preview_urls === true &&
+    !["routes", "route", "env", "account_id"].some(key => key in config) &&
     Array.isArray(config.triggers?.crons) && config.triggers.crons.length === 0 && !("events" in config.triggers),
     "Production releases must preserve hosted routing and have no scheduled jobs.");
   requireCheck(config.vars?.CONSTAT_DEPLOYMENT_ENV === "production" &&

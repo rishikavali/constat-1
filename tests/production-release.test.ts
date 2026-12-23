@@ -9,8 +9,9 @@ const zone = "a".repeat(32);
 const stagingRef = "ckyhjqyswmswewmkwcnb";
 const productionRef = "uubyyzruuggdcaoybzqt";
 
-it("packages OpenNext without taking over hosted domains, previews or staging jobs", () => {
+it("preserves protected version URLs without enabling the primary workers.dev URL", () => {
   validateConfig(config);
+  expect(config).toMatchObject({ workers_dev: false, preview_urls: true });
   const tested = JSON.parse(readFileSync("wrangler.jsonc", "utf8"));
   expect(config.compatibility_date).toBe(tested.compatibility_date);
   expect(config.compatibility_flags).toEqual(tested.compatibility_flags);
@@ -20,7 +21,7 @@ it("packages OpenNext without taking over hosted domains, previews or staging jo
 });
 
 it.each([
-  { name: staging }, { main: "worker.mjs" }, { workers_dev: true }, { preview_urls: true }, { preview_urls: false },
+  { name: staging }, { main: "worker.mjs" }, { workers_dev: true }, { preview_urls: undefined }, { preview_urls: false },
   { account_id: zone }, { env: { staging: {} } },
   { services: [{ binding: "WORKER_SELF_REFERENCE", service: staging }] },
   { services: [{ ...config.services[0], environment: "staging" }] },
