@@ -1,20 +1,15 @@
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
-import { createClient } from "@/lib/supabase/server";
 import { SITE_MONTHLY_PAISE } from "@/lib/company-billing";
 import { RazorpayTestRequestError } from "@/lib/razorpay/client";
 import {
   registrationSchema,
-  readRegistration,
   sealRegistration,
   registrationLink,
   REGISTRATION_COOKIE,
   REGISTRATION_MAX_AGE,
 } from "@/lib/registration";
-import {
-  registrationConfiguration,
-  registrationStore,
-} from "@/lib/registration-backend";
+import { registrationConfiguration } from "@/lib/registration-backend";
 import {
   registrationBody,
   registrationRequestAllowed,
@@ -35,27 +30,34 @@ export async function GET(request: NextRequest) {
       403,
     );
   try {
-    const { checkout, store, config } = await registrationSession(request);
+    const { checkout, store, config, user, testerId } = await registrationSession(request);
     if (!checkout) {
-      const supabase = await createClient();
-      const { data: { user } } = await supabase.auth.getUser();
       return registrationResponse({
         state: "empty",
         mode: config.mode,
         accountEmail: user?.email?.trim().toLowerCase() ?? null,
+        canChangeEmail: Boolean(testerId),
       });
     }
-    const result = await store.inspect(checkout, config);
-    return registrationResponse({
-      state: result.state,
+    const reservation = {
       mode: config.mode,
       email: checkout.email,
       companyName: checkout.company_name,
       siteName: checkout.site_name,
       location: checkout.location,
-      periodEnd: result.state === "paid" ? result.periodEnd : undefined,
       existingAccount: checkout.existing_account,
-    });
+    };
+    try {
+      const result = await store.inspect(checkout, config);
+      return registrationResponse({
+        ...reservation,
+        state: result.state,
+        periodEnd: result.state === "paid" ? result.periodEnd : undefined,
+      });
+    } catch {
+      // A provider outage must not turn a bound checkout into a fresh form.
+      return registrationResponse({ ...reservation, state: "unavailable" }, 503);
+    }
   } catch {
     return registrationResponse(
       {
@@ -85,37 +87,24 @@ export async function POST(request: NextRequest) {
       { error: "Enter a valid email, company, site and location." },
       400,
     );
-  let existingActor: string | null = null;
+  let session;
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (user) {
-      existingActor = user.id;
-      if (user.email?.trim().toLowerCase() !== parsed.data.email)
-        return registrationResponse({ error: "Use your signed-in email for this checkout." }, 403);
-    }
+    session = await registrationSession(request, config);
   } catch {
     return registrationResponse(
       { error: "Account status is unavailable. Checkout has not started." },
       503,
     );
   }
-  const store = registrationStore();
-  let id = readRegistration(
-    request.cookies.get(REGISTRATION_COOKIE)?.value,
-    config.secret,
-  ) ?? randomUUID();
-  if (existingActor) {
-    try {
-      // A browser may still hold another account's checkout cookie. Resume
-      // only this confirmed account's reservation.
-      id = (await store.getByActor(existingActor))?.id ?? randomUUID();
-    } catch {
-      return registrationResponse({ error: "Account checkout is unavailable." }, 503);
-    }
-  }
+  const { checkout: reserved, store, user, testerId, testSignup } = session;
+  if (reserved && reserved.email !== parsed.data.email)
+    return registrationResponse({ error: "Use the email tied to this checkout." }, 403);
+  const differentEmail = Boolean(user && user.email?.trim().toLowerCase() !== parsed.data.email);
+  const separateSignup = testSignup || (!reserved && differentEmail && Boolean(testerId));
+  if (differentEmail && !separateSignup)
+    return registrationResponse({ error: "Use your signed-in email for this checkout." }, 403);
+  const existingActor = separateSignup ? null : user?.id ?? null;
+  const id = session.checkoutId ?? randomUUID();
   const reply = (body: unknown, status = 200) => {
     const response = registrationResponse(body, status);
     response.cookies.set(
@@ -124,6 +113,7 @@ export async function POST(request: NextRequest) {
         id,
         Date.now() + REGISTRATION_MAX_AGE * 1000,
         config.secret,
+        separateSignup ? testerId : undefined,
       ),
       {
         httpOnly: true,
@@ -137,11 +127,6 @@ export async function POST(request: NextRequest) {
   };
   // Before the reservation there is no provider write to reconcile. Keep the
   // same browser checkout ID so a retry also resumes any earlier reservation.
-  try {
-    await store.mode(config.mode);
-  } catch {
-    return reply({ error: "Billing is temporarily unavailable. Try again later." }, 503);
-  }
   let plan;
   try {
     plan = await config.provider.plan(config.planId);

@@ -30,20 +30,28 @@ export type RegistrationState =
   | "review"
   | "claimed";
 
+function registrationSignature(payload: string, secret: string, testerId?: string) {
+  // A separate staging signup is resumable only by the tester who began it.
+  const scope = testerId ? `constat-staging-tester:${testerId}` : "constat-registration-v1";
+  return createHmac("sha256", secret).update(`${scope}:${payload}`).digest();
+}
+
 export function sealRegistration(
   id: string,
   expiresAt: number,
   secret: string,
+  testerId?: string,
 ) {
   if (!secret) throw new Error("Registration signing key unavailable.");
   const payload = `${id}.${expiresAt}`;
-  return `${payload}.${createHmac("sha256", secret).update(`constat-registration-v1:${payload}`).digest("hex")}`;
+  return `${payload}.${registrationSignature(payload, secret, testerId).toString("hex")}`;
 }
 
 export function readRegistration(
   value: string | undefined,
   secret: string,
   now = Date.now(),
+  testerId?: string,
 ) {
   if (!value || !secret) return null;
   const [id, expiry, signature, extra] = value.split(".");
@@ -56,9 +64,7 @@ export function readRegistration(
     Number(expiry) <= now
   )
     return null;
-  const expected = createHmac("sha256", secret)
-    .update(`constat-registration-v1:${id}.${expiry}`)
-    .digest();
+  const expected = registrationSignature(`${id}.${expiry}`, secret, testerId);
   return timingSafeEqual(expected, Buffer.from(signature, "hex")) ? id : null;
 }
 

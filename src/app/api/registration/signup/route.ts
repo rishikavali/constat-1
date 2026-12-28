@@ -1,6 +1,5 @@
 import type { NextRequest } from "next/server";
 import { signupSchema } from "@/lib/auth-models";
-import { createClient } from "@/lib/supabase/server";
 import { browserFacingOrigin } from "@/lib/same-origin-redirect";
 import {
   registrationBody,
@@ -23,17 +22,13 @@ export async function POST(request: NextRequest) {
         { error: "Check your name, email, username and password." },
         400,
       );
-    const { checkout, store, config } = await registrationSession(request);
+    const { checkout, store, config, user, supabase, testSignup } = await registrationSession(request);
     if (!checkout || checkout.existing_account || parsed.data.email !== checkout.email)
       return registrationResponse(
         { error: "Use the original checkout email." },
         403,
       );
-    const supabase = await createClient();
-    const {
-      data: { user: signedIn },
-    } = await supabase.auth.getUser();
-    if (signedIn)
+    if (user && !testSignup)
       return registrationResponse(
         {
           error:

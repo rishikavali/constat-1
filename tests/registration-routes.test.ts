@@ -130,6 +130,87 @@ afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
+describe("staging tester signup", () => {
+  const tester = {
+    ...confirmedUser,
+    id: "0af92ad1-1d76-4a56-a8b0-00ba10cd4de7",
+    email: "tester@example.test",
+    app_metadata: {},
+  };
+  beforeEach(() => {
+    vi.stubEnv("CONSTAT_DEPLOYMENT_ENV", "staging");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://ckyhjqyswmswewmkwcnb.supabase.co");
+    m.user.mockResolvedValue({ data: { user: tester } });
+  });
+
+  it("prefills an editable account address and reserves a new identity for a different inbox", async () => {
+    const fresh = await status(request({}, {}, "GET"));
+    expect(await fresh.json()).toMatchObject({
+      state: "empty", accountEmail: tester.email, canChangeEmail: true,
+    });
+    const response = await start(request(details));
+    expect(response.status).toBe(200);
+    expect(m.reserve).toHaveBeenCalledWith(
+      expect.any(String), expect.objectContaining({ email: details.email }), "test", f.plan.id, null,
+    );
+    expect(m.reserve.mock.calls[0][0]).not.toBe(checkout.id);
+    expect(m.get).not.toHaveBeenCalled();
+  });
+
+  it("keeps the saved test address on retry, even if the provider is down", async () => {
+    const response = await start(request(details));
+    const cookie = response.cookies.get(REGISTRATION_COOKIE)!.value;
+    const headers = { cookie: `${REGISTRATION_COOKIE}=${cookie}` };
+    const reserved = { ...checkout, id: m.reserve.mock.calls[0][0] };
+    m.get.mockResolvedValue(reserved);
+    m.inspect.mockResolvedValueOnce({ state: "abandoned" });
+    const resumed = await status(request({}, headers, "GET"));
+    expect(await resumed.json()).toMatchObject({ state: "abandoned", email: checkout.email });
+    expect(m.get).toHaveBeenCalledWith(reserved.id);
+    m.inspect.mockRejectedValueOnce(new Error("provider unavailable"));
+    const offline = await status(request({}, headers, "GET"));
+    expect(offline.status).toBe(503);
+    expect(await offline.json()).toMatchObject({ state: "unavailable", email: checkout.email });
+    expect((await start(request({ ...details, email: tester.email }, headers))).status).toBe(403);
+    expect(m.reserve).toHaveBeenCalledTimes(1);
+    m.reserve.mockResolvedValueOnce({ checkout: reserved, created: false });
+    expect((await start(request(details, headers))).status).toBe(200);
+    expect(m.create).toHaveBeenCalledTimes(1);
+    m.createUser.mockResolvedValueOnce({
+      data: { user: { ...confirmedUser, email_confirmed_at: null, app_metadata: { constat_registration: reserved.id } } },
+    });
+    expect((await signup(request(signupDetails, headers))).status).toBe(200);
+    expect(m.createUser).toHaveBeenCalledWith(expect.objectContaining({
+      id: checkout.actor_id, email: checkout.email,
+    }));
+    expect((await claim(request({}, headers))).status).toBe(403);
+    for (const user of [null, { ...tester, id: confirmedUser.id }]) {
+      m.user.mockResolvedValue({ data: { user } });
+      const differentSession = await status(request({}, headers, "GET"));
+      expect(await differentSession.json()).toMatchObject({ state: "empty" });
+      expect((await signup(request(signupDetails, headers))).status).toBe(403);
+    }
+  });
+
+  it("does not override the signed-in account's own reservation", async () => {
+    m.getByActor.mockResolvedValue({ ...checkout, existing_account: true, actor_id: tester.id, email: tester.email });
+    m.inspect.mockResolvedValue({ state: "created" });
+    const response = await status(request({}, {}, "GET"));
+    expect(await response.json()).toMatchObject({ state: "created", email: tester.email });
+    expect((await start(request(details))).status).toBe(403);
+    expect(m.plan).not.toHaveBeenCalled();
+  });
+
+  it.each(["production", "other project", "unconfirmed", "live"])("rejects a different address for %s", async reason => {
+    if (reason === "production") vi.stubEnv("CONSTAT_DEPLOYMENT_ENV", "production");
+    if (reason === "other project") vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://other.supabase.co");
+    if (reason === "unconfirmed") m.user.mockResolvedValue({ data: { user: { ...tester, email_confirmed_at: null } } });
+    if (reason === "live") m.config.mockReturnValue({ mode: "live", secret });
+    expect((await start(request(details))).status).toBe(403);
+    expect(m.reserve).not.toHaveBeenCalled();
+  });
+});
+
 describe("public subscription checkout", () => {
   it("keeps a failed plan read retryable without reserving or disclosing provider details", async () => {
     const log = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -439,7 +520,7 @@ describe("paid signup and atomic attachment", () => {
   });
   it("claims a paid checkout for a pre-existing confirmed account without creating another Auth user", async () => {
     m.user.mockResolvedValue({ data: { user: { ...confirmedUser, app_metadata: {} } }, error: null });
-    m.get.mockResolvedValue({ ...checkout, existing_account: true });
+    m.getByActor.mockResolvedValue({ ...checkout, existing_account: true });
     expect((await claim(request())).status).toBe(200);
     expect(m.rpc).toHaveBeenCalledWith("claim_registration_checkout", expect.objectContaining({ actor: checkout.actor_id }));
     expect(m.createUser).not.toHaveBeenCalled();

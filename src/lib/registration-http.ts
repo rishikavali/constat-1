@@ -44,19 +44,34 @@ export async function registrationBody(request: NextRequest) {
     return null;
   }
 }
-export async function registrationSession(request: NextRequest) {
-  const config = registrationConfiguration();
-  const id = readRegistration(
-    request.cookies.get(REGISTRATION_COOKIE)?.value,
-    config.secret,
-  );
+export async function registrationSession(
+  request: { cookies: Pick<NextRequest["cookies"], "get"> },
+  config = registrationConfiguration(),
+) {
+  const cookie = request.cookies.get(REGISTRATION_COOKIE)?.value;
+  const id = readRegistration(cookie, config.secret);
   const store = registrationStore();
   await store.mode(config.mode);
-  let checkout = id ? await store.get(id) : null;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (user && checkout?.actor_id !== user.id)
-    checkout = await store.getByActor(user.id);
+  // A signed-in customer must never inherit someone else's browser checkout.
+  let checkout = user
+    ? await store.getByActor(user.id)
+    : id ? await store.get(id) : null;
+  const testerId =
+    config.mode === "test" &&
+    process.env.CONSTAT_DEPLOYMENT_ENV === "staging" &&
+    process.env.NEXT_PUBLIC_SUPABASE_URL === "https://ckyhjqyswmswewmkwcnb.supabase.co" &&
+    user?.email_confirmed_at && user.email
+      ? user.id : undefined;
+  // An existing account reservation always wins over a separate test signup.
+  const testId = !checkout && testerId
+    ? readRegistration(cookie, config.secret, Date.now(), testerId)
+    : null;
+  if (testId) {
+    checkout = await store.get(testId);
+    if (checkout?.existing_account) throw new Error("Invalid test checkout.");
+  }
   if (
     checkout &&
     (checkout.provider_mode !== config.mode ||
@@ -64,5 +79,9 @@ export async function registrationSession(request: NextRequest) {
   ) {
     throw new Error("Checkout configuration mismatch.");
   }
-  return { checkout, store, config };
+  return {
+    checkout, store, config, user, supabase, testerId,
+    testSignup: Boolean(testId && checkout),
+    checkoutId: checkout?.id ?? (user ? testId : id),
+  };
 }

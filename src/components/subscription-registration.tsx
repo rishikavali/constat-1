@@ -16,14 +16,16 @@ import type {
 } from "@/lib/registration";
 
 type CheckoutState = Partial<RegistrationDetails> & {
-  state: RegistrationState;
+  state: RegistrationState | "unavailable";
   mode?: "test" | "live";
   periodEnd?: string;
   existingAccount?: boolean;
   accountEmail?: string | null;
+  canChangeEmail?: boolean;
 };
-const messages: Record<RegistrationState, string> = {
+const messages: Record<CheckoutState["state"], string> = {
   empty: "",
+  unavailable: "We couldn't check your payment. Check the status again before continuing.",
   created:
     "Continue to payment when you’re ready. After payment, you can create your account.",
   abandoned:
@@ -62,6 +64,7 @@ export function SubscriptionRegistration() {
     location: "",
   }));
   const [loading, setLoading] = useState(true);
+  const [statusKnown, setStatusKnown] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const phase = useRef<"idle" | "opening" | "verifying" | "failed">("idle");
@@ -72,9 +75,10 @@ export function SubscriptionRegistration() {
         cache: "no-store",
       });
       const data = await response.json();
-      if (!response.ok)
+      if (!response.ok && data.state !== "unavailable")
         throw new Error(data.error ?? "Checkout state could not be checked.");
       setCheckout(data);
+      setStatusKnown(true);
       if (data.email)
         setDetails({
           email: data.email,
@@ -83,7 +87,10 @@ export function SubscriptionRegistration() {
           location: data.location,
         });
       else if (data.accountEmail)
-        setDetails((current) => ({ ...current, email: data.accountEmail }));
+        setDetails((current) => ({
+          ...current,
+          email: data.canChangeEmail && current.email ? current.email : data.accountEmail,
+        }));
       setError("");
       if (data.state === "paid")
         router.replace(data.existingAccount ? "/subscribe/complete" : "/signup/paid");
@@ -144,9 +151,7 @@ export function SubscriptionRegistration() {
     if (
       inFlight.current ||
       loading ||
-      ["pending", "paid", "review", "expired", "claimed"].includes(
-        checkout.state,
-      )
+      !canPay
     )
       return;
     inFlight.current = true;
@@ -163,6 +168,8 @@ export function SubscriptionRegistration() {
       if (!response.ok) {
         if (data.state)
           setCheckout((current) => ({ ...current, state: data.state }));
+        else if (response.status === 409 || response.status === 403)
+          await checkStatus();
         throw new Error(data.error ?? "Checkout could not start.");
       }
       if (
@@ -241,7 +248,15 @@ export function SubscriptionRegistration() {
     }
   }
   const reserved = checkout.state !== "empty";
-  const canPay = ["empty", "created", "abandoned", "failed"].includes(
+  const accountLocked = Boolean(checkout.accountEmail && !checkout.canChangeEmail);
+  const emailHelp = reserved
+    ? "This email is locked because it’s tied to your saved checkout. Use it to finish signup."
+    : accountLocked
+      ? "This checkout uses your signed-in account email."
+      : checkout.canChangeEmail
+        ? "You can use a different email to test a new customer signup. Choose an inbox you can access."
+        : null;
+  const canPay = statusKnown && ["empty", "created", "abandoned", "failed"].includes(
     checkout.state,
   );
   const currentStep: 0 | 1 | 2 | 3 = checkout.state === "claimed" ? 3 : checkout.state === "paid" ? 2 : reserved ? 1 : 0;
@@ -290,7 +305,8 @@ export function SubscriptionRegistration() {
                 <input
                   type={type}
                   required
-                  readOnly={reserved || (key === "email" && Boolean(checkout.accountEmail))}
+                  readOnly={!statusKnown || reserved || busy || (key === "email" && accountLocked)}
+                  aria-describedby={key === "email" && emailHelp ? "checkout-email-help" : undefined}
                   value={details[key]}
                   autoComplete={
                     key === "email"
@@ -307,6 +323,9 @@ export function SubscriptionRegistration() {
                     }))
                   }
                 />
+                {key === "email" && emailHelp && (
+                  <small id="checkout-email-help">{emailHelp}</small>
+                )}
               </Field>
             ))}
             {loading && <p role="status">Checking your checkout…</p>}
@@ -318,8 +337,8 @@ export function SubscriptionRegistration() {
                 {error}
               </p>
             )}
-            {canPay && (
-              <Button type="submit" disabled={loading || busy}>
+            {(canPay || !statusKnown) && (
+              <Button type="submit" disabled={!canPay || loading || busy}>
                 {busy
                   ? "Opening checkout…"
                   : reserved
@@ -328,7 +347,7 @@ export function SubscriptionRegistration() {
                 <ArrowRight size={17} aria-hidden="true" />
               </Button>
             )}
-            {reserved && !busy && (
+            {(reserved || (!loading && !statusKnown)) && !busy && (
               <Button
                 type="button"
                 variant="secondary"

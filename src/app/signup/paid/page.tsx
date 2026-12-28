@@ -1,24 +1,14 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { AuthPage } from "@/components/auth-pages";
-import { readRegistration, REGISTRATION_COOKIE } from "@/lib/registration";
-import {
-  registrationConfiguration,
-  registrationStore,
-} from "@/lib/registration-backend";
+import { registrationSession } from "@/lib/registration-http";
 
 export default async function Page() {
   let email: string | null = null;
   let claimed = false;
   let existingPaid = false;
   try {
-    const config = registrationConfiguration();
-    const id = readRegistration(
-      (await cookies()).get(REGISTRATION_COOKIE)?.value,
-      config.secret,
-    );
-    const store = registrationStore();
-    const checkout = id ? await store.get(id) : null;
+    const { checkout, store, config } = await registrationSession({ cookies: await cookies() });
     if (checkout) {
       const result = await store.inspect(checkout, config);
       existingPaid = checkout.existing_account && result.state === "paid";
