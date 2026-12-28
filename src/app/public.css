@@ -2079,6 +2079,17 @@
   width: min(calc(100% - 40px), 620px);
   margin: 48px auto;
 }
+.subscription-paused {
+  display: grid;
+  justify-items: start;
+  gap: 20px;
+}
+.subscription-paused h1 {
+  font-size: clamp(26px, 4vw, 34px);
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
 .public-pricing-billing > h2,
 .public-pricing-faq > h2 {
   margin: 0 0 20px;

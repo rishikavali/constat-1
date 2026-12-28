@@ -16,7 +16,8 @@ export function registrationConfiguration() {
     process.env.RAZORPAY_LIVE_CHECKOUT_ENABLED === "true" &&
     process.env.RAZORPAY_LIVE_SITE_BILLING_ENABLED === "true" &&
     process.env.RAZORPAY_LIVE_ENTITLEMENTS_ENABLED === "true";
-  if (testEnabled === liveEnabled)
+  if (testEnabled === liveEnabled ||
+      (testEnabled && process.env.CONSTAT_DEPLOYMENT_ENV === "production"))
     throw new Error("Subscription checkout is unavailable.");
   const mode = liveEnabled ? "live" : "test";
   const keyId =
