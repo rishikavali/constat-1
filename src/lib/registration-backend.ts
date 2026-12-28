@@ -123,10 +123,15 @@ export function registrationStore() {
         target_plan: planId,
         existing_actor: existingActor,
       });
-      if (error || !data)
+      if (error || !data) {
+        // Exclude the database message, which can contain customer details.
+        console.warn("Registration reservation failed", {
+          code: /^(?:[A-Z0-9]{5}|PGRST\d{3})$/.test(error?.code ?? "") ? error?.code : null,
+        });
         throw new Error(
           "An account or checkout may already exist for this email. Use Login or resume the original checkout; no second subscription was created.",
         );
+      }
       return data as unknown as {
         created: boolean;
         checkout: RegistrationCheckout;

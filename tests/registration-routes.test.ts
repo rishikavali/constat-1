@@ -1,5 +1,6 @@
 import { createHmac } from "node:crypto";
 import { NextRequest } from "next/server";
+import { RazorpayTestRequestError } from "@/lib/razorpay/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 const m = vi.hoisted(() => ({
@@ -130,6 +131,32 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 describe("public subscription checkout", () => {
+  it("keeps a failed plan read retryable without reserving or disclosing provider details", async () => {
+    const log = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      m.plan.mockRejectedValueOnce(new RazorpayTestRequestError(401));
+      const response = await start(request(details));
+      expect(response.status).toBe(503);
+      expect(await response.text()).toContain("verify the monthly price");
+      expect(log).toHaveBeenCalledWith("Registration plan lookup failed", {
+        mode: "test", status: 401,
+      });
+      expect(m.reserve).not.toHaveBeenCalled();
+      expect(m.create).not.toHaveBeenCalled();
+      expect((await start(request(details))).status).toBe(200);
+      expect(m.create).toHaveBeenCalledTimes(1);
+    } finally {
+      log.mockRestore();
+    }
+  });
+  it("stops before contacting the provider if the database mode cannot be verified", async () => {
+    m.mode.mockRejectedValueOnce(new Error("private database error"));
+    const response = await start(request(details));
+    expect(response.status).toBe(503);
+    expect(await response.text()).not.toContain("private");
+    expect(m.plan).not.toHaveBeenCalled();
+    expect(m.reserve).not.toHaveBeenCalled();
+  });
   it("reserves and binds once, without creating an account or billing entitlement", async () => {
     const response = await start(request(details));
     expect(response.status).toBe(200);

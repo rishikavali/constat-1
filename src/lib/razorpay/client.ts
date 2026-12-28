@@ -66,6 +66,12 @@ export function razorpayTestKeyId() {
   return testCredentials().id;
 }
 
+export class RazorpayTestRequestError extends Error {
+  constructor(readonly status: number) {
+    super(`Razorpay Test Mode request failed (${status}).`);
+  }
+}
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const { id, secret } = testCredentials();
   const response = await fetch(`https://api.razorpay.com/v1/${path}`, {
@@ -82,7 +88,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       throw new CancellationRejected("Razorpay rejected cancellation. No completion was recorded. Please retry after resolving the provider error.");
     }
     // Do not log response bodies or credentials from a payment provider.
-    throw new Error(`Razorpay Test Mode request failed (${response.status}).`);
+    throw new RazorpayTestRequestError(response.status);
   }
   return response.json() as Promise<T>;
 }

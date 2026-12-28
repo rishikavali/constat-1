@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { SITE_MONTHLY_PAISE } from "@/lib/company-billing";
+import { RazorpayTestRequestError } from "@/lib/razorpay/client";
 import {
   registrationSchema,
   readRegistration,
@@ -81,7 +82,7 @@ export async function POST(request: NextRequest) {
   const parsed = registrationSchema.safeParse(await registrationBody(request));
   if (!parsed.success)
     return registrationResponse(
-      { error: "Enter a valid email, company, site, location and start date." },
+      { error: "Enter a valid email, company, site and location." },
       400,
     );
   let existingActor: string | null = null;
@@ -134,9 +135,27 @@ export async function POST(request: NextRequest) {
     );
     return response;
   };
+  // Before the reservation there is no provider write to reconcile. Keep the
+  // same browser checkout ID so a retry also resumes any earlier reservation.
   try {
     await store.mode(config.mode);
-    const plan = await config.provider.plan(config.planId);
+  } catch {
+    return reply({ error: "Billing is temporarily unavailable. Try again later." }, 503);
+  }
+  let plan;
+  try {
+    plan = await config.provider.plan(config.planId);
+  } catch (error) {
+    // Only log an HTTP status, never provider bodies, IDs or credentials.
+    console.warn("Registration plan lookup failed", {
+      mode: config.mode,
+      status: error instanceof RazorpayTestRequestError ? error.status : null,
+    });
+    return reply({
+      error: "We couldn't verify the monthly price. Try again later. No new payment was started.",
+    }, 503);
+  }
+  try {
     if (
       plan.id !== config.planId ||
       plan.period !== "monthly" ||
