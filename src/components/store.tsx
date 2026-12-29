@@ -253,7 +253,7 @@ function isoTimestamp(value: string) {
   return new Date(value).toISOString();
 }
 
-function workspacePreferenceKey(userId: string) {
+export function workspacePreferenceKey(userId: string) {
   return `constat.workspace.v2.${userId}`;
 }
 

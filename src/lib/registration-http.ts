@@ -72,6 +72,12 @@ export async function registrationSession(
     checkout = await store.get(testId);
     if (checkout?.existing_account) throw new Error("Invalid test checkout.");
   }
+  // A redeemed link for a deleted account rotates its cookie identifier.
+  // In particular, never let the old checkout cookie create a new identity.
+  if (checkout?.recovery_user_id &&
+      checkout.recovery_user_id !== (testId ?? user?.id ?? id)) {
+    checkout = null;
+  }
   if (
     checkout &&
     (checkout.provider_mode !== config.mode ||

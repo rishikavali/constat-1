@@ -29,12 +29,12 @@ export async function POST(request: NextRequest) {
     // metadata and confirmed identity can recover their own checkout safely.
     const registrationId = user.app_metadata.constat_registration;
     const checkout =
-      (session.checkout?.actor_id === user.id ? session.checkout : null) ??
+      ((session.checkout?.recovery_user_id ?? session.checkout?.actor_id) === user.id ? session.checkout : null) ??
       (typeof registrationId === "string" ? await store.get(registrationId) : null) ??
       (await store.getByActor(user.id));
     if (
       !checkout ||
-      user.id !== checkout.actor_id ||
+      user.id !== (checkout.recovery_user_id ?? checkout.actor_id) ||
       user.email?.toLowerCase() !== checkout.email ||
       !user.email_confirmed_at ||
       (!checkout.existing_account && user.app_metadata.constat_registration !== checkout.id) ||
@@ -46,7 +46,13 @@ export async function POST(request: NextRequest) {
         403,
       );
     }
-    if (checkout.claimed_at) return registrationResponse({ claimed: true });
+    // Only the confirmed matching owner may select the original site. The
+    // workspace loader will still validate membership and accessible projects.
+    const destination = {
+      claimed: true, userId: user.id,
+      companyId: checkout.organization_id, projectId: checkout.project_id,
+    };
+    if (checkout.claimed_at) return registrationResponse(destination);
     const result = await store.inspect(checkout, config);
     if (result.state !== "paid")
       return registrationResponse(
@@ -71,7 +77,7 @@ export async function POST(request: NextRequest) {
         },
         409,
       );
-    return registrationResponse({ claimed: true });
+    return registrationResponse(destination);
   } catch {
     return registrationResponse(
       {

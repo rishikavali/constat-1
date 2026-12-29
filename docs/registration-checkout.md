@@ -43,9 +43,22 @@ Staging enables Test Mode only. No Live Mode setting is enabled by this change.
   if creation already succeeded. No additional subscription is needed.
 - Confirmation email delivery failure: retain the paid reservation and resend
   confirmation, without another payment or account.
-- Lost registration cookie before account creation, uncertain provider binding,
-  refunded/expired first period, or conflicting account: contact support. Do not
-  automatically create another subscription or rewrite billing notes.
+- On staging, **Already paid? Resume signup** sends a single-use link to the
+  original email for a verified checkout. The Worker uses the sending-only
+  `RESEND_API_KEY` for `auth.constat.in`. The URL is pinned to the staging
+  origin. Only a digest is stored. The newest link expires after 15 minutes,
+  with one request per minute and four per hour per checkout. Open the link
+  signed out and select **Continue signup**. A GET never consumes a link.
+- A signed checkout session or redeemed link returns to setup, confirmation
+  resend, or login. Confirmed users complete the original claim and load the
+  original site. Access always requires a matching confirmed Auth identity.
+- A deleted Auth identity for an unclaimed signup needs a new inbox link.
+  Redemption reserves a fresh Auth UUID only if the deleted actor has no
+  workspace to transfer. Payment notes, original actor and deletion history
+  remain immutable. The old cookie cannot create the replacement identity.
+- Contact support for conflicting ownership, a deleted claimed account, an
+  uncertain provider binding, or a refunded or expired first period. Never
+  start a replacement payment or rewrite billing notes during recovery.
 - Signed webhook receipts before claim record observations only. After claim,
   existing invoice/payment deduplication handles late and repeated events.
 

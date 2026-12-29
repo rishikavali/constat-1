@@ -16,14 +16,16 @@ export async function POST(request: NextRequest) {
       403,
     );
   try {
-    const parsed = signupSchema.safeParse(await registrationBody(request));
-    if (!parsed.success)
+    const body = await registrationBody(request);
+    const resend = typeof body === "object" && body !== null && "resend" in body && body.resend === true;
+    const parsed = signupSchema.safeParse(body);
+    if (!resend && !parsed.success)
       return registrationResponse(
         { error: "Check your name, email, username and password." },
         400,
       );
     const { checkout, store, config, user, supabase, testSignup } = await registrationSession(request);
-    if (!checkout || checkout.existing_account || parsed.data.email !== checkout.email)
+    if (!checkout || checkout.existing_account || (!resend && parsed.data?.email !== checkout.email))
       return registrationResponse(
         { error: "Use the original checkout email." },
         403,
@@ -65,10 +67,12 @@ export async function POST(request: NextRequest) {
         503,
       );
     }
-    const { data: begin, error: beginError } = await store.db.rpc(
-      "begin_registration_account",
-      { target_checkout: checkout.id },
-    );
+    const accountId = checkout.recovery_user_id ?? checkout.actor_id;
+    // A resend can only read the reserved identity. It never creates a user,
+    // begins account setup, or changes credentials.
+    const { data: begin, error: beginError } = resend
+      ? { data: false, error: null }
+      : await store.db.rpc("begin_registration_account", { target_checkout: checkout.id });
     if (beginError)
       return registrationResponse(
         {
@@ -78,9 +82,9 @@ export async function POST(request: NextRequest) {
         409,
       );
     let account;
-    if (begin) {
+    if (begin && parsed.success) {
       const result = await store.db.auth.admin.createUser({
-        id: checkout.actor_id,
+        id: accountId,
         email: checkout.email,
         password: parsed.data.password,
         email_confirm: false,
@@ -92,7 +96,7 @@ export async function POST(request: NextRequest) {
       });
       account = result.data.user;
       if (result.error || !account) {
-        const recovered = await store.db.auth.admin.getUserById(checkout.actor_id);
+        const recovered = await store.db.auth.admin.getUserById(accountId);
         account = recovered.data.user;
         if (!account)
           return registrationResponse(
@@ -104,12 +108,12 @@ export async function POST(request: NextRequest) {
           );
       }
     } else {
-      const result = await store.db.auth.admin.getUserById(checkout.actor_id);
+      const result = await store.db.auth.admin.getUserById(accountId);
       account = result.data.user;
     }
     if (
       !account ||
-      account.id !== checkout.actor_id ||
+      account.id !== accountId ||
       account.email?.toLowerCase() !== checkout.email ||
       account.app_metadata.constat_registration !== checkout.id
     ) {

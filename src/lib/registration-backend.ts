@@ -1,4 +1,5 @@
 import "server-only";
+import { z } from "zod";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "./supabase/database.types";
 import type { RegistrationCheckout } from "./supabase/registration.types";
@@ -77,20 +78,29 @@ export function registrationStore() {
       if (error || data !== mode)
         throw new Error("The billing mode does not match this deployment.");
     },
+    async step(checkout: RegistrationCheckout) {
+      const { data, error } = await db.rpc("registration_account_step", {
+        target_checkout: checkout.id,
+      });
+      if (error || !data) throw new Error("Account status unavailable.");
+      return data;
+    },
     async get(id: string) {
+      if (!z.uuid().safeParse(id).success) return null;
       const { data, error } = await db
         .from("registration_checkouts")
         .select("*")
-        .eq("id", id)
+        .or(`id.eq.${id},recovery_user_id.eq.${id}`)
         .maybeSingle();
       if (error) throw new Error("Checkout state unavailable.");
       return data;
     },
     async getByActor(actorId: string) {
+      if (!z.uuid().safeParse(actorId).success) return null;
       const { data, error } = await db
         .from("registration_checkouts")
         .select("*")
-        .eq("actor_id", actorId)
+        .or(`actor_id.eq.${actorId},recovery_user_id.eq.${actorId}`)
         .maybeSingle();
       if (error) throw new Error("Checkout state unavailable.");
       return data;

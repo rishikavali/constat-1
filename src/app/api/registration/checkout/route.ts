@@ -49,9 +49,13 @@ export async function GET(request: NextRequest) {
     };
     try {
       const result = await store.inspect(checkout, config);
+      const step = result.state === "paid" || result.state === "claimed"
+        ? await store.step(checkout) : undefined;
       return registrationResponse({
         ...reservation,
-        state: result.state,
+        state: step === "review" || step === "recover" ? step : result.state,
+        signedInOwner: !!user && user.id === (checkout.recovery_user_id ?? checkout.actor_id),
+        switchAccount: Boolean(user && step === "login" && user.id !== (checkout.recovery_user_id ?? checkout.actor_id)),
         periodEnd: result.state === "paid" ? result.periodEnd : undefined,
       });
     } catch {
@@ -103,6 +107,8 @@ export async function POST(request: NextRequest) {
   const separateSignup = testSignup || (!reserved && differentEmail && Boolean(testerId));
   if (differentEmail && !separateSignup)
     return registrationResponse({ error: "Use your signed-in email for this checkout." }, 403);
+  if (reserved?.verified_at || reserved?.claimed_at)
+    return registrationResponse({ error: "Resume your paid signup. No new payment is needed." }, 409);
   const existingActor = separateSignup ? null : user?.id ?? null;
   const id = session.checkoutId ?? randomUUID();
   const reply = (body: unknown, status = 200) => {
@@ -213,7 +219,8 @@ export async function POST(request: NextRequest) {
     return reply(
       {
         error:
-          "Checkout could not start. An existing or uncertain checkout must be reviewed; no duplicate subscription will be created.",
+          "We couldn’t start a new checkout. If you’ve already paid, resume your signup with the original email. No new payment was started.",
+        canRecover: true,
       },
       409,
     );

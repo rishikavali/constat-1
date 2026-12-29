@@ -3,23 +3,26 @@ import { redirect } from "next/navigation";
 import { AuthPage } from "@/components/auth-pages";
 import { registrationSession } from "@/lib/registration-http";
 
-export default async function Page() {
-  let email: string | null = null;
-  let claimed = false;
-  let existingPaid = false;
+async function paidSignup() {
   try {
-    const { checkout, store, config } = await registrationSession({ cookies: await cookies() });
-    if (checkout) {
-      const result = await store.inspect(checkout, config);
-      existingPaid = checkout.existing_account && result.state === "paid";
-      if (result.state === "paid") email = checkout.email;
-      claimed = result.state === "claimed";
-    }
+    const { checkout, store, config, user } = await registrationSession({ cookies: await cookies() });
+    if (!checkout) return null;
+    const result = await store.inspect(checkout, config);
+    if (result.state !== "paid" && result.state !== "claimed") return null;
+    const step = await store.step(checkout);
+    if (step === "review" || step === "recover") return null;
+    const owner = user?.id === (checkout.recovery_user_id ?? checkout.actor_id);
+    if (step === "login" && user && !owner) return null;
+    return { step, owner, email: checkout.email };
   } catch {
-    /* Verification failure returns to checkout; never render signup. */
+    return null;
   }
-  if (existingPaid) redirect("/subscribe/complete");
-  if (claimed) redirect("/dashboard");
-  if (!email) redirect("/subscribe");
-  return <AuthPage signup paidEmail={email} />;
+}
+
+export default async function Page() {
+  const signup = await paidSignup();
+  if (!signup) redirect("/subscribe");
+  if (signup.step === "login")
+    redirect(signup.owner ? "/subscribe/complete" : "/login?next=/subscribe/complete");
+  return <AuthPage signup paidEmail={signup.email} awaitingConfirmation={signup.step === "confirm"} />;
 }

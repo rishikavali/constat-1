@@ -2079,6 +2079,14 @@
   width: min(calc(100% - 40px), 620px);
   margin: 48px auto;
 }
+.registration-complete.registration-form h1 {
+  font-size: clamp(26px, 4vw, 34px);
+  margin-bottom: 20px;
+}
+.registration-complete.registration-form a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .subscription-paused {
   display: grid;
   justify-items: start;

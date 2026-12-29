@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight } from "lucide-react";
+import { workspacePreferenceKey } from "./store";
 import { PublicBrand } from "./public-brand";
 import { Button, Field } from "./ui";
 import { EmptyIllustration } from "./empty-illustration";
@@ -16,7 +17,9 @@ import type {
 } from "@/lib/registration";
 
 type CheckoutState = Partial<RegistrationDetails> & {
-  state: RegistrationState | "unavailable";
+  state: RegistrationState | "unavailable" | "recover";
+  signedInOwner?: boolean;
+  switchAccount?: boolean;
   mode?: "test" | "live";
   periodEnd?: string;
   existingAccount?: boolean;
@@ -25,6 +28,7 @@ type CheckoutState = Partial<RegistrationDetails> & {
 };
 const messages: Record<CheckoutState["state"], string> = {
   empty: "",
+  recover: "Verify your email to continue your paid signup.",
   unavailable: "We couldn't check your payment. Check the status again before continuing.",
   created:
     "Continue to payment when you’re ready. After payment, you can create your account.",
@@ -63,6 +67,7 @@ export function SubscriptionRegistration() {
     siteName: "",
     location: "",
   }));
+  const [recovery, setRecovery] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [statusKnown, setStatusKnown] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -92,8 +97,9 @@ export function SubscriptionRegistration() {
           email: data.canChangeEmail && current.email ? current.email : data.accountEmail,
         }));
       setError("");
-      if (data.state === "paid")
-        router.replace(data.existingAccount ? "/subscribe/complete" : "/signup/paid");
+      if (data.state === "recover") setRecovery("");
+      if (!data.switchAccount && (data.state === "paid" || data.state === "claimed"))
+        router.replace(data.signedInOwner ? "/subscribe/complete" : "/signup/paid");
     } catch (caught) {
       setError(
         caught instanceof Error
@@ -107,7 +113,13 @@ export function SubscriptionRegistration() {
   useEffect(() => {
     let active = true;
     queueMicrotask(() => {
-      if (active) void checkStatus();
+      if (!active) return;
+      const token = new URLSearchParams(window.location.hash.slice(1)).get("resume");
+      if (token !== null) {
+        window.history.replaceState(window.history.state, "", "/subscribe");
+        setRecovery(token);
+        setLoading(false);
+      } else void checkStatus();
     });
     return () => {
       active = false;
@@ -166,6 +178,12 @@ export function SubscriptionRegistration() {
       });
       const data = await response.json();
       if (!response.ok) {
+        if (data.canRecover && !checkout.email) {
+          setError(data.error);
+          setRecovery("");
+          finish();
+          return;
+        }
         if (data.state)
           setCheckout((current) => ({ ...current, state: data.state }));
         else if (response.status === 409 || response.status === 403)
@@ -247,6 +265,9 @@ export function SubscriptionRegistration() {
       finish();
     }
   }
+  if (recovery !== null) return (
+    <ResumeSignup token={recovery} email={details.email} notice={error} />
+  );
   const reserved = checkout.state !== "empty";
   const accountLocked = Boolean(checkout.accountEmail && !checkout.canChangeEmail);
   const emailHelp = reserved
@@ -354,13 +375,21 @@ export function SubscriptionRegistration() {
                 Check payment status
               </Button>
             )}
-            {checkout.state === "paid" && (
+            {!reserved && statusKnown && !busy && (
+              <Button type="button" variant="secondary" onClick={() => setRecovery("")}>
+                Already paid? Resume signup
+              </Button>
+            )}
+            {checkout.switchAccount && (
+              <p>Open a private window and log in with the checkout email to access the paid site.</p>
+            )}
+            {checkout.state === "paid" && !checkout.switchAccount && (
               <Link className="btn btn-primary" href={checkout.existingAccount ? "/subscribe/complete" : "/signup/paid"}>
                 {checkout.existingAccount ? "Open your paid company" : "Create your account"}
               </Link>
             )}
-            {checkout.state === "claimed" && (
-              <Link className="btn btn-primary" href="/login">
+            {checkout.state === "claimed" && !checkout.switchAccount && (
+              <Link className="btn btn-primary" href="/login?next=/subscribe/complete">
                 Go to login
               </Link>
             )}
@@ -370,6 +399,71 @@ export function SubscriptionRegistration() {
           </form>
         </section>
       </div>
+    </main>
+  );
+}
+
+function ResumeSignup({ token, email, notice }: { token: string; email: string; notice: string }) {
+  const [address, setAddress] = useState(email);
+  const [link, setLink] = useState(token);
+  const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(notice);
+
+  async function resume(event: React.FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch("/api/registration/recovery", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(link ? { token: link } : { email: address }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        if (response.status === 400) setLink("");
+        setError(data.error ?? "Try again later.");
+      } else if (link && data.resumed) {
+        // Re-read the new HttpOnly cookie even if this tab cached /signup/paid.
+        window.location.replace(new URL("/signup/paid", window.location.origin));
+        return;
+      } else setSent(true);
+    } catch {
+      setError("We couldn’t check your signup. Please try again later.");
+    }
+    setBusy(false);
+  }
+
+  return (
+    <main className="buy-page light-buy-page registration-page" id="main-content">
+      <RegistrationHeader />
+      <section className="buy-form-card registration-form registration-complete">
+        <h1>{sent ? "Check your inbox" : "Resume your signup"}</h1>
+        <form onSubmit={resume}>
+          {sent ? (
+            <p role="status">If there’s a verified payment for this email, you’ll receive a single-use link. Open it in a signed-out browser within 15 minutes. Check spam if it doesn’t arrive.</p>
+          ) : link ? (
+            <p>Continue with your original checkout. No new payment will be started.</p>
+          ) : (
+            <>
+              <p>Use the email you entered at checkout. We’ll send a secure link to continue without paying again.</p>
+              <Field label="Email Address" required>
+                <input type="email" autoComplete="email" maxLength={254} value={address}
+                  required onChange={e => setAddress(e.target.value)} />
+              </Field>
+            </>
+          )}
+          {error && <p role="alert" className="error-message">{error}</p>}
+          {!sent && <Button disabled={busy} type="submit">
+            {busy ? "Please wait…" : link ? "Continue signup" : "Email me a secure link"}
+          </Button>}
+          {sent && <Button type="button" variant="secondary" onClick={() => setSent(false)}>Try another email</Button>}
+          <Link href="/login?next=/subscribe/complete">Already confirmed? Log in to open your site</Link>
+          <Link href="/policies/support">Contact support</Link>
+          <Button type="button" variant="ghost" onClick={() => window.location.reload()}>Back to site details</Button>
+        </form>
+      </section>
     </main>
   );
 }
@@ -390,6 +484,13 @@ export function RegistrationComplete() {
         throw new Error(
           result.error ?? "Your subscription could not be attached.",
         );
+      try {
+        localStorage.setItem(workspacePreferenceKey(result.userId), JSON.stringify({
+          companyId: result.companyId, projectId: result.projectId,
+        }));
+      } catch {
+        // The workspace can still choose its default accessible site.
+      }
       // Reload the existing workspace with the newly committed company/site.
       // The workspace provider must reload its company memberships after the
       // server commits them, so a full document navigation is intentional.

@@ -1,11 +1,16 @@
-import { createHmac } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { NextRequest } from "next/server";
 import { RazorpayTestRequestError } from "@/lib/razorpay/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
+vi.mock("next/server", async importOriginal => ({
+  ...await importOriginal<typeof import("next/server")>(),
+  after: (callback: () => Promise<void>) => { void callback(); },
+}));
 const m = vi.hoisted(() => ({
   config: vi.fn(),
   mode: vi.fn(),
+  step: vi.fn(),
   get: vi.fn(),
   getByActor: vi.fn(),
   reserve: vi.fn(),
@@ -25,6 +30,7 @@ vi.mock("@/lib/registration-backend", () => ({
   registrationConfiguration: m.config,
   registrationStore: () => ({
     mode: m.mode,
+    step: m.step,
     get: m.get,
     getByActor: m.getByActor,
     reserve: m.reserve,
@@ -44,6 +50,7 @@ import {
   POST as start,
   GET as status,
 } from "@/app/api/registration/checkout/route";
+import { POST as recover } from "@/app/api/registration/recovery/route";
 import { POST as verify } from "@/app/api/registration/checkout/verify/route";
 import { POST as observe } from "@/app/api/registration/checkout/state/route";
 import { POST as signup } from "@/app/api/registration/signup/route";
@@ -93,6 +100,7 @@ beforeEach(() => {
   m.get.mockResolvedValue(checkout);
   m.getByActor.mockResolvedValue(null);
   m.mode.mockResolvedValue(undefined);
+  m.step.mockResolvedValue("setup");
   m.plan.mockResolvedValue(f.plan);
   m.create.mockResolvedValue({ ...f.subscription, status: "created" });
   m.subscription.mockResolvedValue({ ...f.subscription, status: "created" });
@@ -531,5 +539,89 @@ describe("paid signup and atomic attachment", () => {
     expect((await claim(request())).status).toBe(200);
     expect(m.rpc).not.toHaveBeenCalled();
     expect(m.inspect).not.toHaveBeenCalled();
+  });
+});
+
+describe("returning to a verified signup", () => {
+  const host = "constat-staging.yadavrishik22.workers.dev";
+  const recoveryRequest = (body: unknown) => request(body, { cookie: "", host, origin: "https://" + host });
+  const replacement = "2bca6617-c98a-4d18-980c-f8a65bf94328";
+  const paid = { ...checkout, verified_at: "2026-01-01Z", account_started_at: "2026-01-01Z" };
+  beforeEach(() => {
+    vi.stubEnv("CONSTAT_DEPLOYMENT_ENV", "staging");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://ckyhjqyswmswewmkwcnb.supabase.co");
+    vi.stubEnv("RESEND_API_KEY", "fixture-only");
+  });
+
+  it("never discloses a lookup or sends mail for an unknown, unpaid or throttled address", async () => {
+    const body = { email: checkout.email };
+    m.rpc.mockResolvedValueOnce({ data: false });
+    const unknown = await recover(recoveryRequest(body));
+    expect(unknown.status).toBe(202);
+    expect(fetch).not.toHaveBeenCalled();
+    const found = await recover(recoveryRequest(body));
+    expect(await unknown.text()).toBe(await found.text());
+    expect(found.cookies.get(REGISTRATION_COOKIE)).toBeUndefined();
+    const message = JSON.parse(vi.mocked(fetch).mock.calls[0][1]!.body as string);
+    const token = message.text.match(/#resume=([\w-]{43})/)[1];
+    expect(message.to).toEqual([checkout.email]);
+    expect(message.text).toContain("https://" + host + "/subscribe#resume=");
+    expect(m.rpc).toHaveBeenLastCalledWith("issue_registration_recovery", {
+      customer_email: checkout.email, target_plan: checkout.plan_id,
+      token_digest: createHash("sha256").update(token).digest("hex"),
+    });
+    expect(m.create).not.toHaveBeenCalled();
+    expect(m.createUser).not.toHaveBeenCalled();
+  });
+
+  it("refuses foreign origins, live deployments and signed-in redemption before consuming the link", async () => {
+    const token = "a".repeat(43);
+    expect((await recover(request({ token }))).status).toBe(403);
+    m.user.mockResolvedValue({ data: { user: confirmedUser } });
+    expect((await recover(recoveryRequest({ token }))).status).toBe(409);
+    vi.stubEnv("CONSTAT_DEPLOYMENT_ENV", "production");
+    expect((await recover(recoveryRequest({ token }))).status).toBe(404);
+    expect(m.rpc).not.toHaveBeenCalled();
+  });
+
+  it("rotates the deleted user's session and rechecks payment, without starting a second checkout", async () => {
+    const token = "c".repeat(43);
+    m.rpc.mockResolvedValueOnce({ data: null }).mockResolvedValueOnce({ data: replacement });
+    expect((await recover(recoveryRequest({ token }))).status).toBe(400);
+    const redeemed = await recover(recoveryRequest({ token }));
+    const saved = redeemed.cookies.get(REGISTRATION_COOKIE)!;
+    expect(saved).toMatchObject({ httpOnly: true, sameSite: "lax", secure: true });
+    expect(await redeemed.json()).toEqual({ resumed: true });
+    const headers = { cookie: REGISTRATION_COOKIE + "=" + saved.value };
+    m.get.mockResolvedValue({ ...paid, recovery_user_id: replacement });
+    expect((await signup(request(signupDetails))).status).toBe(403);
+    expect((await start(request(details, headers))).status).toBe(409);
+    m.inspect.mockResolvedValueOnce({ state: "review" });
+    expect((await signup(request(signupDetails, headers))).status).toBe(409);
+    expect(m.createUser).not.toHaveBeenCalled();
+    m.createUser.mockResolvedValue({ data: { user: { ...confirmedUser, id: replacement, email_confirmed_at: null } } });
+    expect((await signup(request(signupDetails, headers))).status).toBe(200);
+    expect(m.createUser).toHaveBeenCalledWith(expect.objectContaining({ id: replacement, email_confirm: false }));
+    expect(m.reserve).not.toHaveBeenCalled();
+    expect(m.create).not.toHaveBeenCalled();
+    m.user.mockResolvedValue({ data: { user: { ...confirmedUser, id: replacement } } });
+    expect((await claim(request({}, { cookie: "" }))).status).toBe(200);
+    expect(m.rpc).toHaveBeenLastCalledWith("claim_registration_checkout", expect.objectContaining({
+      actor: replacement, target_checkout: checkout.id,
+    }));
+  });
+
+  it("requires the inbox link after deletion and only resends for the original unconfirmed identity", async () => {
+    m.get.mockResolvedValue(paid);
+    m.step.mockResolvedValueOnce("recover");
+    expect(await (await status(request({}, {}, "GET"))).json()).toMatchObject({ state: "recover" });
+    expect((await signup(request({ resend: true }))).status).toBe(200);
+    expect(m.createUser).not.toHaveBeenCalled();
+    expect(m.rpc).not.toHaveBeenCalled();
+    m.getUser.mockResolvedValueOnce({ data: { user: { ...confirmedUser, app_metadata: {} } } });
+    expect((await signup(request({ resend: true }))).status).toBe(409);
+    m.getUser.mockResolvedValueOnce({ data: { user: confirmedUser } });
+    expect(await (await signup(request({ resend: true }))).json()).toMatchObject({ loginRequired: true });
+    expect(m.resend).toHaveBeenCalledOnce();
   });
 });

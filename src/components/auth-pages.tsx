@@ -27,6 +27,7 @@ export function AuthPage({
   employeeHref = "/signup/employee",
   signupOptionsHref = "/signup",
   paidEmail,
+  awaitingConfirmation = false,
   initialNotice = "",
 }: {
   signup?: boolean;
@@ -34,6 +35,7 @@ export function AuthPage({
   employeeHref?: string;
   signupOptionsHref?: string;
   paidEmail?: string;
+  awaitingConfirmation?: boolean;
   initialNotice?: string;
 }) {
   const { login, signup: registerAccount, ready, authError } = useStore();
@@ -42,7 +44,27 @@ export function AuthPage({
   const [notice, setNotice] = useState(initialNotice);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmation, setShowConfirmation] = useState(false);
-  const [paidAccountCreated, setPaidAccountCreated] = useState(false);
+  const [paidAccountCreated, setPaidAccountCreated] = useState(awaitingConfirmation);
+  const [resending, setResending] = useState(false);
+  async function resendConfirmation() {
+    setResending(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch("/api/registration/signup", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ resend: true }),
+      });
+      const data = await response.json();
+      if (!response.ok) setError(data.error ?? "Please try again later.");
+      else if (data.loginRequired) router.replace("/login?next=/subscribe/complete");
+      else setNotice(data.emailSent ? "Confirmation sent. Check your inbox." : data.notice);
+    } catch {
+      setError("We couldn’t resend confirmation. Please try again later.");
+    } finally {
+      setResending(false);
+    }
+  }
   const layoutRef = useRef<HTMLElement>(null);
   useEffect(() => {
     if (signup || signupChoice) return;
@@ -74,6 +96,7 @@ export function AuthPage({
   }, [signup, signupChoice]);
   const {
     register,
+    reset,
     handleSubmit,
     setError: fieldError,
     formState: { errors, isSubmitting },
@@ -100,7 +123,11 @@ export function AuthPage({
           return data as {confirmationRequired:boolean;notice?:string};
         })() : await registerAccount(parsed.data);
         if (result.confirmationRequired) {
-          if (paidEmail) setPaidAccountCreated(true);
+          if (paidEmail) {
+            setPaidAccountCreated(true);
+            // Drop password fields and their values as soon as setup succeeds.
+            reset({ email: paidEmail });
+          }
           setNotice(
             paidEmail ? ("notice" in result && typeof result.notice === "string" ? result.notice :
               "Account created. Confirm the email sent to your checkout address to open your paid site. You do not need to pay again.") :
@@ -156,9 +183,9 @@ export function AuthPage({
           </Link>
           <span className="eyebrow">YOUR SITE WORKSPACE</span>
           {paidEmail && <RegistrationProgress current={paidAccountCreated ? 3 : 2} />}
-          <h1>{paidEmail ? "Create your account." : signupChoice ? "Choose how to join ConStat" : signup ? "Join as an Employee" : "Welcome back."}</h1>
+          <h1>{paidAccountCreated ? "Confirm your email." : paidEmail ? "Create your account." : signupChoice ? "Choose how to join ConStat" : signup ? "Join as an Employee" : "Welcome back."}</h1>
           <p>
-            {paidEmail ? "Your first paid subscription period is verified. Use the same email to create your account and open your site." : signupChoice
+            {paidAccountCreated ? `Open the confirmation link sent to ${paidEmail} to finish setting up your site. Your payment is already verified.` : paidEmail ? "Your first paid subscription period is verified. Use the same email to create your account and open your site." : signupChoice
               ? "Choose the registration path that fits your role."
               : signup
                 ? "Use the email on your invitation. Confirm it, then sign in to enter your invitation code and wait for Super Admin approval."
@@ -178,7 +205,17 @@ export function AuthPage({
               </Link>
             </div>
           )}
-          {!signupChoice && (
+          {paidAccountCreated && (
+            <div className="signup-choices">
+              {error && <p className="error-message" role="alert">{error}</p>}
+              {notice && <p className="notice-message" role="status">{notice}</p>}
+              <Button type="button" disabled={resending} onClick={resendConfirmation}>
+                {resending ? "Sending…" : "Resend confirmation"}
+              </Button>
+              <Link href="/login?next=/subscribe/complete">Already confirmed? Log in to open your site</Link>
+            </div>
+          )}
+          {!signupChoice && !paidAccountCreated && (
           <form onSubmit={handleSubmit(submit)} noValidate>
             {signup ? (
               <>
@@ -282,12 +319,12 @@ export function AuthPage({
             </Button>
           </form>
           )}
-          <p className="auth-switch">
+          {!paidAccountCreated && <p className="auth-switch">
             {signup || signupChoice ? "Already have an account?" : "Don’t have an account?"}{" "}
             <Link href={paidEmail ? "/login?next=/subscribe/complete" : signup || signupChoice ? "/login" : "/signup"}>
               {signup || signupChoice ? "Login" : "Sign Up"}
             </Link>
-          </p>
+          </p>}
           {paidEmail && <p className="demo-disclaimer"><ShieldCheck size={16} /> Your site opens after payment verification and email confirmation.</p>}
         </div>
       </section>

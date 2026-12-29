@@ -59,7 +59,8 @@ function paidProvider(checkout: RegistrationCheckout) {
     invoice: async () => invoice, invoices: async () => ({ items: [invoice] }), payment: async () => payment };
 }
 
-test("paid signup resumes the same reservation and claims its original payment exactly once", async () => {
+for (const deleted of [false, true]) {
+test(`paid signup claims its original payment exactly once after ${deleted ? "Auth deletion" : "interruption"}`, async () => {
   const { admin, container, client } = localClients();
   const id = crypto.randomUUID();
   const email = `owner-${id}@example.test`;
@@ -71,7 +72,7 @@ test("paid signup resumes the same reservation and claims its original payment e
   }).throwOnError();
   await admin.rpc("bind_registration_checkout", { ...target, provider_subscription: subscription }).throwOnError();
   const checkout: RegistrationCheckout = { ...reservation.checkout, subscription_id: subscription };
-  const actor = checkout.actor_id;
+  let actor = checkout.actor_id;
   const auth = { id: actor, email, password: `Local-${id}-Qa1!`, email_confirm: false,
     app_metadata: { constat_registration: id } };
   const provider = paidProvider(checkout);
@@ -108,13 +109,51 @@ test("paid signup resumes the same reservation and claims its original payment e
   expect(created.data.user?.app_metadata.constat_registration).toBe(id);
   expect(created.data.user?.email_confirmed_at).toBeFalsy();
   expect(await begin()).toBe(false); // retry after a lost successful response
+  const step = async () => (await admin.rpc("registration_account_step", target).throwOnError()).data;
+  expect(await step()).toBe("confirm");
+  if (deleted) {
+    // Disposable GoTrue only. Leave the paid reservation and actor tombstone intact.
+    const original = actor;
+    expect((await admin.auth.admin.deleteUser(original)).error).toBeNull();
+    expect(await step()).toBe("recover");
+    expect((await admin.rpc("begin_registration_account", target)).error?.code).toBe("42501");
+    const token = { token_digest: "a".repeat(64), target_plan: fixture.plan.id };
+    const request = () => admin.rpc("issue_registration_recovery", { ...token, customer_email: email }).throwOnError();
+    const redeem = (args = token) => admin.rpc("consume_registration_recovery", args).throwOnError();
+    expect((await request()).data).toBe(true);
+    expect((await request()).data).toBe(false);
+    expect((await redeem({ ...token, target_plan: "plan_Other" })).data).toBeNull();
+    expect((await redeem({ ...token, token_digest: "b".repeat(64) })).data).toBeNull();
+    const results = await Promise.all([redeem(), redeem()]);
+    const accepted = results.map(result => result.data).filter(Boolean);
+    expect(accepted).toHaveLength(1);
+    actor = accepted[0];
+    expect(actor).not.toBe(original);
+    expect((await redeem()).data).toBeNull();
+    expect(await step()).toBe("setup");
+    await verify();
+    expect(await begin()).toBe(true);
+    const replacement = await admin.auth.admin.createUser({ ...auth, id: actor });
+    expect(replacement.error).toBeNull();
+    expect(replacement.data.user?.email_confirmed_at).toBeFalsy();
+    expect(await step()).toBe("confirm");
+    expect((await client().auth.resend({ type: "signup", email })).error).toBeNull();
+    const rows = execFileSync("docker", ["exec", container, "psql", "-XAt", "-U", "postgres", "-d", "postgres",
+      "-c", `select count(*) from private.auth_actor_history where id='${original}' and deleted_at is not null`], {encoding:"utf8"});
+    expect(rows.trim()).toBe("1");
+  }
   const unconfirmed = await admin.rpc("claim_registration_checkout", { ...await verify(), actor });
   expect(unconfirmed.error?.code).toBe("42501");
   await confirm(admin, client(), email, actor);
+  expect(await step()).toBe("login");
   const evidence = await verify();
   const claim = () => admin.rpc("claim_registration_checkout", { ...evidence, actor }).throwOnError();
   const results = await Promise.all([claim(), claim()]);
   expect(results.map(r => r.data.alreadyClaimed).sort()).toEqual([false, true]);
+  expect(await step()).toBe("login");
+  const { data: binding } = await admin.from("razorpay_test_subscriptions")
+    .select("created_by,subscription_id").eq("id",checkout.link_id).single().throwOnError();
+  expect(binding).toEqual({ created_by: checkout.actor_id, subscription_id: subscription });
   for (const [table, field, value] of [
     ["organization_memberships", "profile_id", actor], ["projects", "organization_id", checkout.organization_id],
     ["razorpay_test_subscriptions", "subscription_id", subscription],
@@ -125,6 +164,8 @@ test("paid signup resumes the same reservation and claims its original payment e
     expect(count, table).toBe(1);
   }
 });
+
+}
 
 test("an invited Employee can sign up, confirm and accept only the matching invitation", async () => {
   const { admin, client, container } = localClients();

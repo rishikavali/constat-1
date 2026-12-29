@@ -29,7 +29,8 @@ begin
   end if;
   for fn in select p.oid from pg_proc p join pg_namespace n on n.oid=p.pronamespace
     where n.nspname='public' and p.proname in ('reserve_registration_checkout','bind_registration_checkout',
-      'observe_registration_checkout','verify_registration_payment','begin_registration_account','claim_registration_checkout') loop
+      'observe_registration_checkout','verify_registration_payment','begin_registration_account','claim_registration_checkout',
+      'issue_registration_recovery','consume_registration_recovery','registration_account_step') loop
     if has_function_privilege('anon',fn.oid,'execute') or has_function_privilege('authenticated',fn.oid,'execute')
       or not has_function_privilege('service_role',fn.oid,'execute') then raise exception 'Registration RPC grant leaked.'; end if;
   end loop;
@@ -106,6 +107,17 @@ begin
     perform public.verify_registration_payment(checkout_id,facts,clock_timestamp()-interval '3 minutes'); raise exception 'Stale payment accepted.';
   exception when invalid_parameter_value then null; end;
   perform public.verify_registration_payment(checkout_id,facts,clock_timestamp());
+  if not public.issue_registration_recovery(email,r.plan_id,repeat('b',64)) then
+    raise exception 'Verified checkout recovery was unavailable.';
+  end if;
+  update private.registration_recovery t set sent_at=now()-interval '16 minutes' where t.checkout_id=r.id;
+  if public.consume_registration_recovery(r.plan_id,repeat('b',64)) is not null then
+    raise exception 'Expired link was accepted.';
+  end if;
+  if not public.issue_registration_recovery(email,r.plan_id,repeat('c',64))
+    or public.consume_registration_recovery(r.plan_id,repeat('c',64)) is distinct from checkout_id then
+    raise exception 'A valid link did not restore the original checkout.';
+  end if;
   bad:=jsonb_set(jsonb_set(jsonb_set(jsonb_set(facts,'{payment,id}','"pay_ReplacementSql"'),'{invoice,payment}','"pay_ReplacementSql"'),
     '{payment,invoice}','"inv_ReplacementSql"'),'{invoice,id}','"inv_ReplacementSql"');
   begin

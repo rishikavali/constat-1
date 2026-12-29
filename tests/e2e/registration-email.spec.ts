@@ -54,3 +54,38 @@ for (const width of [1440, 375]) {
     }
   });
 }
+
+for (const width of [1440, 375]) {
+  test(`recover a paid signup without another payment at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    let paymentStarts = 0;
+    await page.route("**/api/registration/checkout", route => {
+      if (route.request().method() === "POST") paymentStarts++;
+      return route.fulfill({ json: { state: "empty", mode: "test" } });
+    });
+    const token = "x".repeat(43);
+    await page.route("**/api/registration/recovery", route => {
+      const data = route.request().postDataJSON();
+      if (data.email) {
+        expect(data).toEqual({email: customer.email});
+        return route.fulfill({status: 202, json: {requested: true}});
+      }
+      expect(data).toEqual({token});
+      return route.fulfill({status: 400, json: {error: "Link expired"}});
+    });
+    await page.goto("/subscribe");
+    await page.getByRole("button", { name: /Already paid/ }).click();
+    await page.getByLabel(/Email Address/).fill(customer.email);
+    await page.getByRole("button", { name: /Email me/ }).click();
+    await expect(page.getByText(/single-use link/)).toBeVisible();
+    await page.goto("/subscribe#resume=" + token);
+    await page.reload();
+    const resume = page.getByRole("button", { name: "Continue signup" });
+    await expect(resume).toBeVisible();
+    expect(new URL(page.url()).hash).toBe("");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await resume.click();
+    await expect(page.locator("form").getByRole("alert")).toContainText("Link expired");
+    expect(paymentStarts).toBe(0);
+  });
+}

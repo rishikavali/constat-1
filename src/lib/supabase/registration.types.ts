@@ -6,6 +6,7 @@ export type RegistrationCheckout = {
   provider_mode: "test" | "live";
   plan_id: string;
   actor_id: string;
+  recovery_user_id: string | null;
   existing_account: boolean;
   organization_id: string;
   project_id: string;
@@ -44,6 +45,18 @@ export type RegistrationTables = {
   };
 };
 export type RegistrationFunctions = {
+  registration_account_step: {
+    Args: { target_checkout: string };
+    Returns: "setup" | "recover" | "confirm" | "login" | "review";
+  };
+  issue_registration_recovery: {
+    Args: { customer_email: string; target_plan: string; token_digest: string };
+    Returns: boolean;
+  };
+  consume_registration_recovery: {
+    Args: { target_plan: string; token_digest: string };
+    Returns: string | null;
+  };
   reserve_registration_checkout: {
     Args: {
       request_id: string;
