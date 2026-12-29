@@ -34,7 +34,9 @@ async function sendLink(email: string, token: string, key: string) {
           "If you didn't request it, ignore this email. Do not share the link.",
         ].join("\n\n"),
       }),
-      redirect: "error",
+      // The staging workerd compatibility date rejects redirect: "error".
+      // Do not follow redirects with the sending credential.
+      redirect: "manual",
       signal: AbortSignal.timeout(10000),
     });
     console.info("Registration recovery delivery", { status: result.status });

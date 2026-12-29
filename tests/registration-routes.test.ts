@@ -562,6 +562,8 @@ describe("returning to a verified signup", () => {
     const found = await recover(recoveryRequest(body));
     expect(await unknown.text()).toBe(await found.text());
     expect(found.cookies.get(REGISTRATION_COOKIE)).toBeUndefined();
+    expect(fetch).toHaveBeenCalledWith("https://api.resend.com/emails",
+      expect.objectContaining({ method: "POST", redirect: "manual" }));
     const message = JSON.parse(vi.mocked(fetch).mock.calls[0][1]!.body as string);
     const token = message.text.match(/#resume=([\w-]{43})/)[1];
     expect(message.to).toEqual([checkout.email]);

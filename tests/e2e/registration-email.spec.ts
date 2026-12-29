@@ -51,6 +51,12 @@ for (const width of [1440, 375]) {
       await expect(page.getByRole("button", { name: "Resume checkout" }))
         .toHaveCount(state === "abandoned" ? 1 : 0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      if (state === "abandoned") {
+        await page.getByRole("button", {name: "Resume a different paid signup"}).click();
+        await expect(page.getByLabel(/Email Address/)).toHaveValue("");
+        await expect(page.getByRole("button", {name: /Email me/})).toBeVisible();
+        await expect(page.getByRole("button", {name: "Resume checkout"})).toHaveCount(0);
+      }
     }
   });
 }

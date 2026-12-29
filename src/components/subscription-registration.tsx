@@ -266,7 +266,7 @@ export function SubscriptionRegistration() {
     }
   }
   if (recovery !== null) return (
-    <ResumeSignup token={recovery} email={details.email} notice={error} />
+    <ResumeSignup token={recovery} email={checkout.email && checkout.state !== "recover" ? "" : details.email} notice={error} />
   );
   const reserved = checkout.state !== "empty";
   const accountLocked = Boolean(checkout.accountEmail && !checkout.canChangeEmail);
@@ -375,9 +375,9 @@ export function SubscriptionRegistration() {
                 Check payment status
               </Button>
             )}
-            {!reserved && statusKnown && !busy && (
+            {canPay && !busy && (
               <Button type="button" variant="secondary" onClick={() => setRecovery("")}>
-                Already paid? Resume signup
+                {reserved ? "Resume a different paid signup" : "Already paid? Resume signup"}
               </Button>
             )}
             {checkout.switchAccount && (
