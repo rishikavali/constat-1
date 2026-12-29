@@ -253,9 +253,7 @@ export function SubscriptionRegistration() {
     ? "This email is locked because it’s tied to your saved checkout. Use it to finish signup."
     : accountLocked
       ? "This checkout uses your signed-in account email."
-      : checkout.canChangeEmail
-        ? "You can use a different email to test a new customer signup. Choose an inbox you can access."
-        : null;
+      : null;
   const canPay = statusKnown && ["empty", "created", "abandoned", "failed"].includes(
     checkout.state,
   );

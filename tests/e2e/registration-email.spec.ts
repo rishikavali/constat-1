@@ -29,6 +29,8 @@ for (const width of [1440, 375]) {
     const email = page.locator('input[type="email"]');
     await expect(email).toHaveValue(accountEmail);
     await expect(email).toBeEditable();
+    await expect(email).toHaveAccessibleDescription("");
+    await expect(page.locator("#checkout-email-help")).toHaveCount(0);
     await page.locator(".registration-form").screenshot({ path: info.outputPath("fresh.png") });
     await email.fill(customer.email);
     await page.getByLabel("Company Name").fill(customer.companyName);
