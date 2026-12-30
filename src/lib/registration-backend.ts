@@ -90,6 +90,7 @@ export function registrationStore() {
       const { data, error } = await db
         .from("registration_checkouts")
         .select("*")
+        .is("closed_at", null)
         .or(`id.eq.${id},recovery_user_id.eq.${id}`)
         .maybeSingle();
       if (error) throw new Error("Checkout state unavailable.");
@@ -100,6 +101,7 @@ export function registrationStore() {
       const { data, error } = await db
         .from("registration_checkouts")
         .select("*")
+        .is("closed_at", null)
         .or(`actor_id.eq.${actorId},recovery_user_id.eq.${actorId}`)
         .maybeSingle();
       if (error) throw new Error("Checkout state unavailable.");
@@ -109,6 +111,7 @@ export function registrationStore() {
       const { data, error } = await db
         .from("registration_checkouts")
         .select("*")
+        .is("closed_at", null)
         .eq("subscription_id", subscriptionId)
         .eq("provider_mode", mode)
         .maybeSingle();
@@ -133,6 +136,7 @@ export function registrationStore() {
         target_plan: planId,
         existing_actor: existingActor,
       });
+      if (error?.code === "23505") return { conflict: true } as const;
       if (error || !data) {
         // Exclude the database message, which can contain customer details.
         console.warn("Registration reservation failed", {

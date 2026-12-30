@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { after, type NextRequest } from "next/server";
 import { z } from "zod";
-import { registrationSchema, REGISTRATION_COOKIE, REGISTRATION_MAX_AGE, sealRegistration } from "@/lib/registration";
+import { INBOX_SCOPE, registrationSchema, REGISTRATION_COOKIE, REGISTRATION_MAX_AGE, sealRegistration } from "@/lib/registration";
 import { registrationBody, registrationRequestAllowed, registrationResponse, registrationSession } from "@/lib/registration-http";
 import { browserFacingOrigin } from "@/lib/same-origin-redirect";
 
@@ -28,7 +28,7 @@ async function sendLink(email: string, token: string, key: string) {
         to: [email],
         subject: "Resume your ConStat staging signup",
         text: [
-          "Continue your original ConStat signup without paying again.",
+          "Continue your original ConStat signup. If you already paid, you won’t need to pay again.",
           link,
           "This link works once and expires in 15 minutes. Open it in a signed-out browser.",
           "If you didn't request it, ignore this email. Do not share the link.",
@@ -65,7 +65,7 @@ export async function POST(request: NextRequest) {
         customer_email: email, target_plan: config.planId, token_digest: digest(token),
       });
       if (error) throw new Error("Delivery unavailable");
-      // Same public response for unknown, unpaid, rate-limited and paid addresses.
+      // Same public response for unknown, rate-limited and reserved addresses.
       if (data === true) after(() => sendLink(email, token, key));
       return registrationResponse({ requested: true }, 202);
     }
@@ -81,7 +81,7 @@ export async function POST(request: NextRequest) {
     }, 400);
     const response = registrationResponse({ resumed: true });
     response.cookies.set(REGISTRATION_COOKIE, sealRegistration(
-      id, Date.now() + REGISTRATION_MAX_AGE * 1000, config.secret,
+      id, Date.now() + REGISTRATION_MAX_AGE * 1000, config.secret, INBOX_SCOPE,
     ), { httpOnly: true, sameSite: "lax", secure: true, path: "/", maxAge: REGISTRATION_MAX_AGE });
     return response;
   } catch {

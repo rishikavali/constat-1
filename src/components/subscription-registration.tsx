@@ -28,7 +28,7 @@ type CheckoutState = Partial<RegistrationDetails> & {
 };
 const messages: Record<CheckoutState["state"], string> = {
   empty: "",
-  recover: "Verify your email to continue your paid signup.",
+  recover: "Verify your email to continue signup.",
   unavailable: "We couldn't check your payment. Check the status again before continuing.",
   created:
     "Continue to payment when you’re ready. After payment, you can create your account.",
@@ -42,7 +42,7 @@ const messages: Record<CheckoutState["state"], string> = {
   expired:
     "This checkout has no current paid period. Contact support before paying again.",
   review:
-    "This checkout needs review. Do not pay again. Contact support; your site remains locked.",
+    "This checkout needs review. Please contact support before paying again.",
   claimed:
     "Your subscription is already attached to your account. Log in to open your dashboard.",
 };
@@ -82,6 +82,10 @@ export function SubscriptionRegistration() {
       const data = await response.json();
       if (!response.ok && data.state !== "unavailable")
         throw new Error(data.error ?? "Checkout state could not be checked.");
+      if (data.state === "login") {
+        router.replace("/login?next=/subscribe");
+        return;
+      }
       setCheckout(data);
       setStatusKnown(true);
       if (data.email)
@@ -97,7 +101,7 @@ export function SubscriptionRegistration() {
           email: data.canChangeEmail && current.email ? current.email : data.accountEmail,
         }));
       setError("");
-      if (data.state === "recover") setRecovery("");
+      if (data.state === "recover" || data.hasSavedSignup) setRecovery("");
       if (!data.switchAccount && (data.state === "paid" || data.state === "claimed"))
         router.replace(data.signedInOwner ? "/subscribe/complete" : "/signup/paid");
     } catch (caught) {
@@ -178,8 +182,8 @@ export function SubscriptionRegistration() {
       });
       const data = await response.json();
       if (!response.ok) {
-        if (data.canRecover && !checkout.email) {
-          setError(data.error);
+        if (data.canRecover) {
+          setError("");
           setRecovery("");
           finish();
           return;
@@ -231,8 +235,10 @@ export function SubscriptionRegistration() {
                   verified.error ?? "Payment verification is unavailable.",
                 );
               setCheckout((current) => ({ ...current, state: verified.state }));
-              if (verified.state === "paid")
-                router.push(data.existingAccount ? "/subscribe/complete" : "/signup/paid");
+              if (verified.state === "paid") {
+                if (data.existingAccount) router.push("/subscribe/complete");
+                else await checkStatus();
+              }
             } catch (caught) {
               setCheckout((current) => ({ ...current, state: "pending" }));
               setError(
@@ -266,7 +272,11 @@ export function SubscriptionRegistration() {
     }
   }
   if (recovery !== null) return (
-    <ResumeSignup token={recovery} email={checkout.email && checkout.state !== "recover" ? "" : details.email} notice={error} />
+    <ResumeSignup token={recovery} email={checkout.email && checkout.state !== "recover" ? "" : details.email}
+      onBack={() => {
+        if (!statusKnown) window.location.reload();
+        else setRecovery(null);
+      }} />
   );
   const reserved = checkout.state !== "empty";
   const accountLocked = Boolean(checkout.accountEmail && !checkout.canChangeEmail);
@@ -293,8 +303,8 @@ export function SubscriptionRegistration() {
           <RegistrationProgress current={currentStep} />
           <p><strong>Early access price</strong><br />{SITE_MONTHLY_PRICE_LABEL}. There is no trial.</p>
           <p>
-            Enter your email and site details, then complete payment. Next,
-            create your account with that email and confirm it to open your site.
+            Enter your email and site details, then complete payment. Verify your
+            email to set up your account and open your site.
           </p>
           {checkout.mode === "test" && (
             <p className="notice-message">
@@ -377,7 +387,7 @@ export function SubscriptionRegistration() {
             )}
             {canPay && !busy && (
               <Button type="button" variant="secondary" onClick={() => setRecovery("")}>
-                {reserved ? "Resume a different paid signup" : "Already paid? Resume signup"}
+                {reserved ? "Continue another signup" : "Continue signup"}
               </Button>
             )}
             {checkout.switchAccount && (
@@ -403,12 +413,12 @@ export function SubscriptionRegistration() {
   );
 }
 
-function ResumeSignup({ token, email, notice }: { token: string; email: string; notice: string }) {
+function ResumeSignup({ token, email, onBack }: { token: string; email: string; onBack: () => void }) {
   const [address, setAddress] = useState(email);
   const [link, setLink] = useState(token);
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(notice);
+  const [error, setError] = useState("");
 
   async function resume(event: React.FormEvent) {
     event.preventDefault();
@@ -425,8 +435,8 @@ function ResumeSignup({ token, email, notice }: { token: string; email: string; 
         if (response.status === 400) setLink("");
         setError(data.error ?? "Try again later.");
       } else if (link && data.resumed) {
-        // Re-read the new HttpOnly cookie even if this tab cached /signup/paid.
-        window.location.replace(new URL("/signup/paid", window.location.origin));
+        // Let the server recheck the original subscription and select the next step.
+        window.location.replace(new URL("/subscribe", window.location.origin));
         return;
       } else setSent(true);
     } catch {
@@ -439,15 +449,15 @@ function ResumeSignup({ token, email, notice }: { token: string; email: string; 
     <main className="buy-page light-buy-page registration-page" id="main-content">
       <RegistrationHeader />
       <section className="buy-form-card registration-form registration-complete">
-        <h1>{sent ? "Check your inbox" : "Resume your signup"}</h1>
+        <h1>{sent ? "Check your inbox" : "Continue signup"}</h1>
         <form onSubmit={resume}>
           {sent ? (
-            <p role="status">If there’s a verified payment for this email, you’ll receive a single-use link. Open it in a signed-out browser within 15 minutes. Check spam if it doesn’t arrive.</p>
+            <p role="status">If there’s a saved signup for this email, you’ll receive a single-use link. Open it in a signed-out browser within 15 minutes. Check spam if it doesn’t arrive.</p>
           ) : link ? (
             <p>Continue with your original checkout. No new payment will be started.</p>
           ) : (
             <>
-              <p>Use the email you entered at checkout. We’ll send a secure link to continue without paying again.</p>
+              <p>Verify your email to continue your original checkout. If you already paid, you won’t need to pay again.</p>
               <Field label="Email Address" required>
                 <input type="email" autoComplete="email" maxLength={254} value={address}
                   required onChange={e => setAddress(e.target.value)} />
@@ -461,7 +471,7 @@ function ResumeSignup({ token, email, notice }: { token: string; email: string; 
           {sent && <Button type="button" variant="secondary" onClick={() => setSent(false)}>Try another email</Button>}
           <Link href="/login?next=/subscribe/complete">Already confirmed? Log in to open your site</Link>
           <Link href="/policies/support">Contact support</Link>
-          <Button type="button" variant="ghost" onClick={() => window.location.reload()}>Back to site details</Button>
+          <Button type="button" variant="ghost" onClick={onBack}>Back to site details</Button>
         </form>
       </section>
     </main>

@@ -52,7 +52,7 @@ for (const width of [1440, 375]) {
         .toHaveCount(state === "abandoned" ? 1 : 0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       if (state === "abandoned") {
-        await page.getByRole("button", {name: "Resume a different paid signup"}).click();
+        await page.getByRole("button", {name: "Continue another signup"}).click();
         await expect(page.getByLabel(/Email Address/)).toHaveValue("");
         await expect(page.getByRole("button", {name: /Email me/})).toBeVisible();
         await expect(page.getByRole("button", {name: "Resume checkout"})).toHaveCount(0);
@@ -80,7 +80,7 @@ for (const width of [1440, 375]) {
       return route.fulfill({status: 400, json: {error: "Link expired"}});
     });
     await page.goto("/subscribe");
-    await page.getByRole("button", { name: /Already paid/ }).click();
+    await page.getByRole("button", { name: "Continue signup" }).click();
     await page.getByLabel(/Email Address/).fill(customer.email);
     await page.getByRole("button", { name: /Email me/ }).click();
     await expect(page.getByText(/single-use link/)).toBeVisible();
@@ -93,5 +93,41 @@ for (const width of [1440, 375]) {
     await resume.click();
     await expect(page.locator("form").getByRole("alert")).toContainText("Link expired");
     expect(paymentStarts).toBe(0);
+  });
+}
+
+for (const width of [1440, 375]) {
+  test(`duplicate signup continues the same unpaid checkout at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    let verified = false;
+    let requests = 0;
+    await page.route("**/api/registration/checkout", route => {
+      if (route.request().method() === "POST") {
+        requests++;
+        return route.fulfill({ status: 409, json: { canRecover: true } });
+      }
+      return route.fulfill({ json: verified ? { state: "abandoned", ...customer } : { state: "empty" } });
+    });
+    const token = "y".repeat(43);
+    await page.route("**/api/registration/recovery", route => {
+      verified = route.request().postDataJSON().token === token;
+      return route.fulfill({ json: { resumed: verified } });
+    });
+    await page.goto("/subscribe");
+    await page.getByLabel("Email Address").fill(customer.email);
+    await page.getByLabel("Company Name").fill("Another company");
+    await page.getByLabel("Project name").fill("Another site");
+    await page.getByLabel("Site location").fill("Delhi");
+    await page.getByRole("button", { name: "Continue to payment" }).click();
+    await expect(page.getByRole("heading", { name: "Continue signup" })).toBeVisible();
+    await expect(page.getByLabel("Email Address")).toHaveValue(customer.email);
+    await expect(page.getByLabel("Project name")).toHaveCount(0);
+    await page.goto("/subscribe#resume=" + token);
+    await page.reload();
+    await page.getByRole("button", { name: "Continue signup" }).click();
+    await expect(page.getByRole("button", { name: "Resume checkout" })).toBeVisible();
+    await expect(page.getByLabel("Project name")).toHaveValue(customer.siteName);
+    await expect(page.getByLabel("Email Address")).not.toBeEditable();
+    expect(requests).toBe(1);
   });
 }

@@ -25,6 +25,7 @@ export const checkout: RegistrationCheckout = {
   account_started_at: null,
   claimed_at: null,
   review_at: null,
+  closed_at: null,
 };
 export const details = {
   email: checkout.email,

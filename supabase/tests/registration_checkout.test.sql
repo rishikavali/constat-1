@@ -118,6 +118,12 @@ begin
     or public.consume_registration_recovery(r.plan_id,repeat('c',64)) is distinct from checkout_id then
     raise exception 'A valid link did not restore the original checkout.';
   end if;
+  if public.consume_registration_recovery(r.plan_id,repeat('c',64)) is not null
+    or public.registration_account_step(checkout_id)<>'setup' then raise exception 'Replayed link or wrong paid step.'; end if;
+  begin
+    perform public.reserve_registration_checkout(other_id,upper(email),'Other','Other','Other',null,'test',r.plan_id,null);
+    raise exception 'Duplicate paid signup allowed.';
+  exception when unique_violation then null; end;
   bad:=jsonb_set(jsonb_set(jsonb_set(jsonb_set(facts,'{payment,id}','"pay_ReplacementSql"'),'{invoice,payment}','"pay_ReplacementSql"'),
     '{payment,invoice}','"inv_ReplacementSql"'),'{invoice,id}','"inv_ReplacementSql"');
   begin
@@ -136,6 +142,7 @@ begin
     values('00000000-0000-0000-0000-000000000000',r.actor_id,'authenticated','authenticated',email,
       jsonb_build_object('full_name','SQL registration','username','reg_sql_'||left(checkout_id::text,8)),
       jsonb_build_object('constat_registration',checkout_id::text),now(),now());
+  if public.registration_account_step(checkout_id)<>'confirm' then raise exception 'Expected confirmation.'; end if;
   if public.begin_registration_account(checkout_id) then raise exception 'Existing account was recreated.'; end if;
   begin
     perform public.claim_registration_checkout(checkout_id,r.actor_id,facts,clock_timestamp()); raise exception 'Unconfirmed email claimed.';
@@ -156,6 +163,10 @@ begin
   answer:=public.claim_registration_checkout(checkout_id,r.actor_id,facts,clock_timestamp());
   if answer->>'alreadyClaimed'<>'false' then raise exception 'First claim was not attached.'; end if;
   answer:=public.claim_registration_checkout(checkout_id,r.actor_id,facts,clock_timestamp());
+  if public.registration_account_step(checkout_id)<>'login' or
+    answer->>'organizationId' is distinct from r.organization_id::text or
+    answer->>'projectId' is distinct from r.project_id::text
+    then raise exception 'Recovery changed the claimed destination.'; end if;
   if answer->>'alreadyClaimed'<>'true' then raise exception 'Replay was not idempotent.'; end if;
   if (select count(*) from public.organizations)<>company_count+1 or (select count(*) from public.projects)<>site_count+1
     or (select count(*) from public.razorpay_test_charges)<>charge_count+1

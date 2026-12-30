@@ -11,6 +11,9 @@ import { entitlementFacts } from "./razorpay/entitlement";
 import { chargeMatches, subscriptionMatches } from "./razorpay/charge-evidence";
 
 export const REGISTRATION_COOKIE = "constat_registration";
+// A checkout callback cookie identifies a browser, not the owner of an inbox.
+// Only the single-use link endpoint can sign the separate inbox scope.
+export const INBOX_SCOPE = "verified-inbox";
 export const REGISTRATION_MAX_AGE = 7 * 24 * 60 * 60;
 export const registrationSchema = z.object({
   email: z.string().trim().toLowerCase().email().max(254),
@@ -32,7 +35,7 @@ export type RegistrationState =
 
 function registrationSignature(payload: string, secret: string, testerId?: string) {
   // A separate staging signup is resumable only by the tester who began it.
-  const scope = testerId ? `constat-staging-tester:${testerId}` : "constat-registration-v1";
+  const scope = testerId === INBOX_SCOPE ? "constat-inbox-v1" : testerId ? `constat-staging-tester:${testerId}` : "constat-registration-v1";
   return createHmac("sha256", secret).update(`${scope}:${payload}`).digest();
 }
 
@@ -137,6 +140,8 @@ export async function inspectRegistrationPayment(
     .filter((row) => row.status === "paid" && row.amount === 299900)
     .sort((a, b) => (a.billing_start ?? 0) - (b.billing_start ?? 0))[0];
   if (!invoice?.payment_id || subscription.paid_count < 1) {
+    if (checkout.verified_at || subscription.paid_count > 0 || invoice)
+      return { state: "pending" as const };
     if (["cancelled", "completed", "expired"].includes(subscription.status))
       return { state: "expired" as const };
     return {

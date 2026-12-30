@@ -5,8 +5,8 @@ import { registrationSession } from "@/lib/registration-http";
 
 async function paidSignup() {
   try {
-    const { checkout, store, config, user } = await registrationSession({ cookies: await cookies() });
-    if (!checkout) return null;
+    const { checkout, store, config, user, ownsEmail } = await registrationSession({ cookies: await cookies() });
+    if (!checkout || !ownsEmail) return null;
     const result = await store.inspect(checkout, config);
     if (result.state !== "paid" && result.state !== "claimed") return null;
     const step = await store.step(checkout);

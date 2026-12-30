@@ -24,6 +24,7 @@ export type RegistrationCheckout = {
   account_started_at: string | null;
   claimed_at: string | null;
   review_at: string | null;
+  closed_at: string | null;
 };
 export type RegistrationTables = {
   registration_checkouts: {

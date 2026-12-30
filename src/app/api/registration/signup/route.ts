@@ -24,8 +24,8 @@ export async function POST(request: NextRequest) {
         { error: "Check your name, email, username and password." },
         400,
       );
-    const { checkout, store, config, user, supabase, testSignup } = await registrationSession(request);
-    if (!checkout || checkout.existing_account || (!resend && parsed.data?.email !== checkout.email))
+    const { checkout, store, config, user, supabase, testSignup, ownsEmail } = await registrationSession(request);
+    if (!checkout || !ownsEmail || checkout.existing_account || (!resend && parsed.data?.email !== checkout.email))
       return registrationResponse(
         { error: "Use the original checkout email." },
         403,

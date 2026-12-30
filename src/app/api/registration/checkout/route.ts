@@ -30,14 +30,20 @@ export async function GET(request: NextRequest) {
       403,
     );
   try {
-    const { checkout, store, config, user, testerId } = await registrationSession(request);
-    if (!checkout) {
+    const { checkout, store, config, user, testerId, ownsEmail } = await registrationSession(request);
+    if (!checkout || !ownsEmail) {
       return registrationResponse({
         state: "empty",
+        hasSavedSignup: Boolean(checkout),
         mode: config.mode,
         accountEmail: user?.email?.trim().toLowerCase() ?? null,
         canChangeEmail: Boolean(testerId),
       });
+    }
+    if (checkout.review_at || !checkout.subscription_id)
+      return registrationResponse({ state: "review" });
+    if (checkout.existing_account && !user) {
+      return registrationResponse({ state: "login" });
     }
     const reservation = {
       mode: config.mode,
@@ -100,19 +106,26 @@ export async function POST(request: NextRequest) {
       503,
     );
   }
-  const { checkout: reserved, store, user, testerId, testSignup } = session;
+  // A browser that started payment can submit its signed callback. Only an
+  // inbox link or confirmed account can read or reopen a prior reservation.
+  const { store, user, testerId } = session;
+  const reserved = session.ownsEmail ? session.checkout : null;
   if (reserved && reserved.email !== parsed.data.email)
     return registrationResponse({ error: "Use the email tied to this checkout." }, 403);
   const differentEmail = Boolean(user && user.email?.trim().toLowerCase() !== parsed.data.email);
-  const separateSignup = testSignup || (!reserved && differentEmail && Boolean(testerId));
+  const separateSignup = !reserved && differentEmail && Boolean(testerId);
   if (differentEmail && !separateSignup)
     return registrationResponse({ error: "Use your signed-in email for this checkout." }, 403);
   if (reserved?.verified_at || reserved?.claimed_at)
     return registrationResponse({ error: "Resume your paid signup. No new payment is needed." }, 409);
+  if (reserved?.existing_account && !user)
+    return registrationResponse({ error: "Sign in to continue this signup." }, 403);
   const existingActor = separateSignup ? null : user?.id ?? null;
-  const id = session.checkoutId ?? randomUUID();
+  const id = reserved?.id ?? randomUUID();
   const reply = (body: unknown, status = 200) => {
     const response = registrationResponse(body, status);
+    // Never exchange a redeemed link for a weaker callback-only cookie.
+    if (reserved) return response;
     response.cookies.set(
       REGISTRATION_COOKIE,
       sealRegistration(
@@ -131,8 +144,7 @@ export async function POST(request: NextRequest) {
     );
     return response;
   };
-  // Before the reservation there is no provider write to reconcile. Keep the
-  // same browser checkout ID so a retry also resumes any earlier reservation.
+  // Verify the configured monthly price before any provider write.
   let plan;
   try {
     plan = await config.provider.plan(config.planId);
@@ -155,16 +167,20 @@ export async function POST(request: NextRequest) {
       plan.item.amount !== SITE_MONTHLY_PAISE
     )
       return reply({ error: "The monthly plan requires review." }, 409);
-    const { created, checkout } = await store.reserve(
+    const reservation = await store.reserve(
       id,
       parsed.data,
       config.mode,
       config.planId,
       existingActor,
     );
+    if ("conflict" in reservation) {
+      return registrationResponse({ canRecover: true }, 409);
+    }
+    const { created, checkout } = reservation;
     if (
       !created &&
-      (!checkout.subscription_id ||
+      (!reserved || !checkout.subscription_id || checkout.verified_at || checkout.claimed_at ||
         checkout.review_at ||
         checkout.account_started_at)
     ) {
@@ -195,7 +211,7 @@ export async function POST(request: NextRequest) {
     )
       throw new Error("Unexpected subscription binding.");
     if (created) await store.bind(id, subscription.id);
-    if (subscription.status !== "created")
+    if (subscription.status !== "created" || subscription.paid_count !== 0)
       return reply(
         {
           state: "pending",
@@ -219,8 +235,7 @@ export async function POST(request: NextRequest) {
     return reply(
       {
         error:
-          "We couldn’t start a new checkout. If you’ve already paid, resume your signup with the original email. No new payment was started.",
-        canRecover: true,
+          "We couldn’t confirm this checkout. Don’t pay again. Contact support if you can’t continue signup.",
       },
       409,
     );

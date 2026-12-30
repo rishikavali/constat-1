@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { DEMO_MODE_COOKIE } from "./auth-mode";
 import { browserFacingOrigin } from "./same-origin-redirect";
 import { createClient } from "./supabase/server";
-import { readRegistration, REGISTRATION_COOKIE } from "./registration";
+import { INBOX_SCOPE, readRegistration, REGISTRATION_COOKIE } from "./registration";
 import {
   registrationConfiguration,
   registrationStore,
@@ -49,7 +49,8 @@ export async function registrationSession(
   config = registrationConfiguration(),
 ) {
   const cookie = request.cookies.get(REGISTRATION_COOKIE)?.value;
-  const id = readRegistration(cookie, config.secret);
+  const inboxId = readRegistration(cookie, config.secret, Date.now(), INBOX_SCOPE);
+  const id = inboxId ?? readRegistration(cookie, config.secret);
   const store = registrationStore();
   await store.mode(config.mode);
   const supabase = await createClient();
@@ -85,9 +86,12 @@ export async function registrationSession(
   ) {
     throw new Error("Checkout configuration mismatch.");
   }
+  const confirmedOwner = Boolean(checkout && user?.email_confirmed_at &&
+    user.id === (checkout.recovery_user_id ?? checkout.actor_id) &&
+    user.email?.toLowerCase() === checkout.email);
+  const ownsEmail = confirmedOwner || Boolean(!user && inboxId && checkout);
   return {
-    checkout, store, config, user, supabase, testerId,
+    checkout, store, config, user, supabase, testerId, ownsEmail,
     testSignup: Boolean(testId && checkout),
-    checkoutId: checkout?.id ?? (user ? testId : id),
   };
 }

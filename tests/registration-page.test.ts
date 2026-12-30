@@ -8,12 +8,17 @@ vi.mock("next/navigation", () => ({ redirect: (path: string) => { throw new Erro
 vi.mock("@/components/auth-pages", () => ({ AuthPage: () => null }));
 vi.mock("@/lib/registration-http", () => ({ registrationSession: m.session }));
 
-const session = { checkout, user: null, store: { inspect: m.inspect, step: m.step } };
+const session = { checkout, ownsEmail: true, user: null, store: { inspect: m.inspect, step: m.step } };
 describe("paid signup destination", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     m.session.mockResolvedValue(session);
     m.inspect.mockResolvedValue({ state: "paid" });
+  });
+  it("keeps a paid checkout private until the inbox is verified", async () => {
+    m.session.mockResolvedValue({ ...session, ownsEmail: false });
+    await expect(Page()).rejects.toThrow("/subscribe");
+    expect(m.inspect).not.toHaveBeenCalled();
   });
   it.each(["setup", "confirm"])("shows only the %s step", async step => {
     m.step.mockResolvedValue(step);

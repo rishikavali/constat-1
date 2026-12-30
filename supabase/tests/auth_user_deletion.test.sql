@@ -130,6 +130,13 @@ begin
     where id in (owner_id, employee_id) and deleted_at is not null) = 2,
     'Historical actor identities retained without accounts');
 
+  -- Deleting Auth without a registration reservation frees the email. The
+  -- prospective signup still gets a different actor and no previous access.
+  perform set_config('request.jwt.claim.role','service_role',true);
+  perform pg_temp.assert((public.reserve_registration_checkout(gen_random_uuid(),owner_email,
+    'Fresh test company','New site','Test',null,'test','plan_FreshTest',null)
+      #>>'{checkout,actor_id}')::uuid<>owner_id,'Deleted login blocked a fresh signup or reused an actor');
+
   insert into auth.users (
     instance_id, id, aud, role, email, email_confirmed_at,
     raw_user_meta_data, raw_app_meta_data, created_at, updated_at

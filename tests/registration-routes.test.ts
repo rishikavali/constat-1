@@ -55,7 +55,7 @@ import { POST as verify } from "@/app/api/registration/checkout/verify/route";
 import { POST as observe } from "@/app/api/registration/checkout/state/route";
 import { POST as signup } from "@/app/api/registration/signup/route";
 import { POST as claim } from "@/app/api/registration/claim/route";
-import { REGISTRATION_COOKIE, sealRegistration } from "@/lib/registration";
+import { INBOX_SCOPE, REGISTRATION_COOKIE, sealRegistration } from "@/lib/registration";
 import { checkout, details, confirmedUser } from "./fixtures/registration";
 import * as f from "./fixtures/razorpay";
 const secret = "fixture-signing-secret";
@@ -68,7 +68,7 @@ const signupDetails = {
   confirmPassword: "Fixture123",
 };
 const cookie = () =>
-  `${REGISTRATION_COOKIE}=${sealRegistration(checkout.id, Date.now() + 60000, secret)}`;
+  `${REGISTRATION_COOKIE}=${sealRegistration(checkout.id, Date.now() + 60000, secret, INBOX_SCOPE)}`;
 const request = (
   body: unknown = {},
   headers: Record<string, string> = {},
@@ -102,8 +102,8 @@ beforeEach(() => {
   m.mode.mockResolvedValue(undefined);
   m.step.mockResolvedValue("setup");
   m.plan.mockResolvedValue(f.plan);
-  m.create.mockResolvedValue({ ...f.subscription, status: "created" });
-  m.subscription.mockResolvedValue({ ...f.subscription, status: "created" });
+  m.create.mockResolvedValue({ ...f.subscription, status: "created", paid_count: 0 });
+  m.subscription.mockResolvedValue({ ...f.subscription, status: "created", paid_count: 0 });
   m.reserve.mockResolvedValue({
     created: true,
     checkout: { ...checkout, subscription_id: null, linked_at: null },
@@ -165,39 +165,38 @@ describe("staging tester signup", () => {
     expect(m.get).not.toHaveBeenCalled();
   });
 
-  it("keeps the saved test address on retry, even if the provider is down", async () => {
+  it("a staging tester’s callback session cannot read another inbox’s details or set its password", async () => {
     const response = await start(request(details));
-    const cookie = response.cookies.get(REGISTRATION_COOKIE)!.value;
-    const headers = { cookie: `${REGISTRATION_COOKIE}=${cookie}` };
+    const saved = response.cookies.get(REGISTRATION_COOKIE)!.value;
+    const headers = { cookie: REGISTRATION_COOKIE + "=" + saved };
     const reserved = { ...checkout, id: m.reserve.mock.calls[0][0] };
     m.get.mockResolvedValue(reserved);
-    m.inspect.mockResolvedValueOnce({ state: "abandoned" });
     const resumed = await status(request({}, headers, "GET"));
-    expect(await resumed.json()).toMatchObject({ state: "abandoned", email: checkout.email });
-    expect(m.get).toHaveBeenCalledWith(reserved.id);
-    m.inspect.mockRejectedValueOnce(new Error("provider unavailable"));
-    const offline = await status(request({}, headers, "GET"));
-    expect(offline.status).toBe(503);
-    expect(await offline.json()).toMatchObject({ state: "unavailable", email: checkout.email });
-    expect((await start(request({ ...details, email: tester.email }, headers))).status).toBe(403);
-    expect(m.reserve).toHaveBeenCalledTimes(1);
-    m.reserve.mockResolvedValueOnce({ checkout: reserved, created: false });
-    expect((await start(request(details, headers))).status).toBe(200);
-    expect(m.create).toHaveBeenCalledTimes(1);
-    m.createUser.mockResolvedValueOnce({
-      data: { user: { ...confirmedUser, email_confirmed_at: null, app_metadata: { constat_registration: reserved.id } } },
+    expect(await resumed.json()).toEqual({
+      state: "empty", hasSavedSignup: true, accountEmail: tester.email, canChangeEmail: true, mode: "test",
     });
-    expect((await signup(request(signupDetails, headers))).status).toBe(200);
-    expect(m.createUser).toHaveBeenCalledWith(expect.objectContaining({
-      id: checkout.actor_id, email: checkout.email,
-    }));
+    expect(m.inspect).not.toHaveBeenCalled();
+    expect((await signup(request(signupDetails, headers))).status).toBe(403);
     expect((await claim(request({}, headers))).status).toBe(403);
+    expect(m.createUser).not.toHaveBeenCalled();
     for (const user of [null, { ...tester, id: confirmedUser.id }]) {
       m.user.mockResolvedValue({ data: { user } });
       const differentSession = await status(request({}, headers, "GET"));
-      expect(await differentSession.json()).toMatchObject({ state: "empty" });
+      expect(await differentSession.json()).toMatchObject({ state: "empty", hasSavedSignup: false });
       expect((await signup(request(signupDetails, headers))).status).toBe(403);
     }
+  });
+
+  it("a verified inbox resumes its locked details even during a provider outage", async () => {
+    m.user.mockResolvedValue({ data: { user: null } });
+    m.inspect.mockResolvedValueOnce({ state: "abandoned" });
+    expect(await (await status(request({}, {}, "GET"))).json()).toMatchObject({ state: "abandoned", email: checkout.email });
+    m.inspect.mockRejectedValueOnce(new Error("provider unavailable"));
+    const offline = await status(request({}, {}, "GET"));
+    expect(offline.status).toBe(503);
+    expect(await offline.json()).toMatchObject({ state: "unavailable", email: checkout.email });
+    expect((await start(request({ ...details, email: tester.email }))).status).toBe(403);
+    expect(m.reserve).not.toHaveBeenCalled();
   });
 
   it("does not override the signed-in account's own reservation", async () => {
@@ -247,7 +246,7 @@ describe("public subscription checkout", () => {
     expect(m.reserve).not.toHaveBeenCalled();
   });
   it("reserves and binds once, without creating an account or billing entitlement", async () => {
-    const response = await start(request(details));
+    const response = await start(request(details, { cookie: "" }));
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({
       mode: "test",
@@ -262,7 +261,7 @@ describe("public subscription checkout", () => {
       notes: f.subscription.notes,
     });
     expect(m.bind).toHaveBeenCalledExactlyOnceWith(
-      checkout.id,
+      m.reserve.mock.calls[0][0],
       f.subscription.id,
     );
     expect(response.cookies.get(REGISTRATION_COOKIE)).toMatchObject({
@@ -273,6 +272,31 @@ describe("public subscription checkout", () => {
     expect(m.createUser).not.toHaveBeenCalled();
     expect(m.rpc).not.toHaveBeenCalled();
   });
+  it("offers a generic continuation without a binding cookie or provider write on conflict", async () => {
+    m.reserve.mockResolvedValue({ conflict: true });
+    const callback = sealRegistration(checkout.id, Date.now() + 60000, secret);
+    for (const value of ["", REGISTRATION_COOKIE + "=" + callback]) {
+      const headers = { cookie: value };
+      const response = await start(request(details, headers));
+      expect(response.status).toBe(409);
+      expect(response.cookies.get(REGISTRATION_COOKIE)).toBeUndefined();
+      expect(await response.json()).toEqual({ canRecover: true });
+      expect((await signup(request(signupDetails, headers))).status).toBe(403);
+      expect(await (await status(request({}, headers, "GET"))).json()).not.toHaveProperty("email");
+    }
+    expect(m.inspect).not.toHaveBeenCalled();
+    expect(m.create).not.toHaveBeenCalled();
+    expect(m.createUser).not.toHaveBeenCalled();
+  });
+
+  it("ignores an archived cookie and uses a new checkout id after release", async () => {
+    m.get.mockResolvedValue(null);
+    expect(await (await status(request({}, {}, "GET"))).json()).toMatchObject({ state: "empty", hasSavedSignup: false });
+    expect((await start(request(details))).status).toBe(200);
+    expect(m.reserve.mock.calls[0][0]).not.toBe(checkout.id);
+    expect(m.create).toHaveBeenCalledTimes(1);
+  });
+
   it("resumes the exact existing checkout without a provider POST", async () => {
     m.reserve.mockResolvedValue({ created: false, checkout });
     expect((await start(request(details))).status).toBe(200);
@@ -553,7 +577,7 @@ describe("returning to a verified signup", () => {
     vi.stubEnv("RESEND_API_KEY", "fixture-only");
   });
 
-  it("never discloses a lookup or sends mail for an unknown, unpaid or throttled address", async () => {
+  it("never discloses a lookup or sends mail for an unknown or throttled address", async () => {
     const body = { email: checkout.email };
     m.rpc.mockResolvedValueOnce({ data: false });
     const unknown = await recover(recoveryRequest(body));
